@@ -23,6 +23,7 @@ dev = [
     "pytest-cov>=6.0",
     "ruff>=0.8",
     "mypy>=1.13",
+    "pytest-asyncio>=1.5.0",
 ]
 
 [tool.uv]
@@ -62,6 +63,9 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 addopts = "-q --strict-markers"
 filterwarnings = ["error::DeprecationWarning:app.*"]
+markers = [
+    "asyncio: marks tests as async",
+]
 
 [tool.coverage.run]
 source = ["app"]

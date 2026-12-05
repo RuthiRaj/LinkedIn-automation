@@ -18,6 +18,7 @@ from app.core.csrf import CSRF_HEADER, verify_csrf
 from app.core.sessions import resolve_session
 from app.db.models.user import AuthSession, User
 from app.errors import AppError
+from app.services.rate_limiter import RateLimitBucket, rate_limit_dependency
 
 
 def get_app_settings(request: Request) -> Settings:
@@ -91,3 +92,10 @@ def require_csrf(
 
 
 CsrfProtected = Depends(require_csrf)
+
+
+# Rate limit dependencies for Phase 3 buckets
+RateLimitAuthStart = Depends(rate_limit_dependency(RateLimitBucket.AUTH_START))
+RateLimitCsvImport = Depends(rate_limit_dependency(RateLimitBucket.CSV_IMPORT))
+RateLimitAiGeneration = Depends(rate_limit_dependency(RateLimitBucket.AI_GENERATION_USER))
+RateLimitAiGenerationIp = Depends(rate_limit_dependency(RateLimitBucket.AI_GENERATION_IP))

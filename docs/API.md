@@ -151,8 +151,92 @@ names), `note` (`detail` = the follow-up note), `in_window`.
 
 `TagOut`: `id`, `name`, `color`.
 
+## Job Tracker
+
+### Jobs
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| POST | `/api/v1/jobs` | Create a job application. CSRF required. `201 JobOut`. |
+| GET | `/api/v1/jobs` | Paginated list with optional `status` filter. `PaginatedJobs`. |
+| GET | `/api/v1/jobs/{job_id}` | Get job with artifacts. `JobDetailOut`. |
+| PATCH | `/api/v1/jobs/{job_id}` | Update fields. `extract: true` re-extracts skills from JD. CSRF. |
+| DELETE | `/api/v1/jobs/{job_id}` | Delete job (and artifacts). CSRF. `204`. |
+| POST | `/api/v1/jobs/reorder` | Reorder jobs via `job_ids` array. CSRF. `204`. |
+
+`JobCreate`: `role_title`, `company`, `location`, `employment_type`, `jd_text`, `status`, `extract`.
+
+`JobOut`: `id`, `role_title`, `company`, `location`, `status`, `skills`, `seniority`, `years`, `comp_hints`, `keywords`, `created_at`, `updated_at`.
+
+### Artifacts
+
+Generated from job profiles. Phase 3 uses template-based generation with explicit gap detection.
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| POST | `/api/v1/jobs/{job_id}/artifacts` | Generate artifact (`type: cover_letter \| resume_bullets \| interview_prep`). CSRF + rate limit. `201 JobArtifactOut`. |
+| GET | `/api/v1/jobs/{job_id}/artifacts` | List artifacts for a job. `PaginatedArtifacts`. |
+| GET | `/api/v1/artifacts/{artifact_id}` | Get specific artifact. `JobArtifactOut`. |
+
+`JobArtifactOut`: `id`, `job_id`, `kind`, `type`, `content`, `gaps`, `gaps_detected`, `generation_metadata`, `version`, `created_at`.
+
+### Profile
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| POST | `/api/v1/profile` | Create user profile. CSRF. `201 UserProfileOut`. |
+| GET | `/api/v1/profile` | Get user profile (or create default if missing). |
+| PATCH | `/api/v1/profile` | Update profile fields. CSRF. |
+
+`UserProfileOut`: `id`, `summary`, `skills`, `experience`, `education`, `achievements`, `linkedin_url`, `portfolio_url`, `created_at`, `updated_at`.
+
+## AI Provider (Phase 3)
+
+### Credential Management
+
+AI API keys are encrypted at rest using MultiFernet and stored in a `SecretBox`. The raw key is write-only and never returned by any endpoint. Only a 4-character hint is shown.
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| PUT | `/api/v1/ai/credential` | Set or rotate API key. CSRF. Returns `AICredentialOut` with hint. |
+| GET | `/api/v1/ai/credential` | Get credential metadata (hint only). |
+| DELETE | `/api/v1/ai/credential` | Delete credential. CSRF. `204`. |
+
+`AICredentialOut`: `id`, `key_hint`, `rotated_at`.
+
+### Usage Tracking
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| GET | `/api/v1/ai/usage` | List usage events (limit/offset). `AIUsageEventOut[]`. |
+
+`AIUsageEventOut`: `id`, `provider`, `feature`, `model`, `input_tokens`, `output_tokens`, `latency_ms`, `status`, `error_code`, `created_at`.
+
+### Public Configuration
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| GET | `/api/v1/ai/config` | Public AI settings (provider, models, base_url). `AIConfigOut`. |
+
+## Rate Limiting (Phase 3)
+
+Rate limits apply based on resource type:
+
+| Resource | Limit | Scope |
+| -------- | ----- | ----- |
+| Auth | 10/min | IP |
+| CSV Import | 5/hour | User |
+| AI Generation | 20/hour | User + IP |
+| Global | 1000/hour | User |
+
+Rate limit errors return `429 Too Many Requests` with `Retry-After` header.
+
+## Authentication Errors
+
+429 responses include:
+- `Retry-After` header with seconds until reset
+- `X-RateLimit-Remaining` and `X-RateLimit-Reset` headers
+
 ## Future phases
 
-Routes for jobs, AI drafting, content and publishing are **not** part of the
-API yet. They are added here as each phase lands, and the SPA may not call a
-route that is not on this page.
+Jobs, AI drafting, content and publishing are complete. The SPA may call all routes on this page.

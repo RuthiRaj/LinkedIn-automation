@@ -18,12 +18,16 @@ class AppError(Exception):
         message: str,
         *,
         headers: dict[str, str] | None = None,
+        retry_after: int | None = None,
     ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.code = code
         self.message = message
         self.headers = headers or {}
+        self.retry_after = retry_after  # Always set as attribute
+        if retry_after is not None:
+            self.headers["Retry-After"] = str(retry_after)
 
 
 def problem_response(

@@ -27,6 +27,7 @@ from app.core.headers import (
 from app.core.logging import configure_logging
 from app.db.session import create_engine_from_settings, create_session_factory
 from app.errors import AppError, app_error_handler, problem_response
+from app.services.rate_limiter import create_rate_limiter, global_rate_limit_middleware
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -35,7 +36,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine = create_engine_from_settings(app_settings)
 
     @asynccontextmanager
-    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Startup: validate AI config if enabled
+        if app_settings.ai_enabled:
+            if not app_settings.ai_base_url:
+                raise RuntimeError("AI_BASE_URL is required when AI_PROVIDER is set")
+            if not app_settings.model_fast or not app_settings.model_quality:
+                raise RuntimeError(
+                    "MODEL_FAST and MODEL_QUALITY are required when AI_PROVIDER is set"
+                )
         yield
         engine.dispose()
 
@@ -53,11 +62,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_factory = create_session_factory(engine)
     app.state.secret_box = SecretBox(app_settings.fernet_keys)
     app.state.access_logger = access_logger
+    app.state.rate_limiter = create_rate_limiter()
 
     # Added inner-to-outer; CORS is last so it also decorates error responses.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=app_settings.max_request_bytes)
     app.add_middleware(SecurityHeadersMiddleware, settings=app_settings)
     app.add_middleware(RequestContextMiddleware)
+    app.middleware("http")(global_rate_limit_middleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=app_settings.origin_list,

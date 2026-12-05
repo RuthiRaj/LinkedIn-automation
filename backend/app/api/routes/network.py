@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.db.models.network import Connection, Import, Tag
 from app.db.models.user import User
-from app.deps import CsrfProtected, DbDep, SettingsDep, UserDep
+from app.deps import CsrfProtected, DbDep, RateLimitCsvImport, SettingsDep, UserDep
 from app.errors import AppError
 from app.schemas.network import (
     ConnectionDetailOut,
@@ -82,7 +82,7 @@ def _detail_out(db: DbSession, user: User, connection: Connection) -> Connection
     "/connections/import",
     response_model=ImportOut,
     status_code=201,
-    dependencies=[CsrfProtected],
+    dependencies=[CsrfProtected, RateLimitCsvImport],
 )
 def import_connections_route(
     user: UserDep,

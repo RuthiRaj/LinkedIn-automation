@@ -26,7 +26,7 @@ from app.core.sessions import (
     revoke_session,
     set_session_cookie,
 )
-from app.deps import CsrfProtected, DbDep, SecretBoxDep, SessionDep, SettingsDep
+from app.deps import CsrfProtected, DbDep, RateLimitAuthStart, SecretBoxDep, SessionDep, SettingsDep
 from app.errors import AppError
 from app.schemas.auth import MeOut, UserOut
 from app.services.accounts import (
@@ -98,7 +98,7 @@ def _login_error_redirect(settings: Settings, code: str) -> RedirectResponse:
     return response
 
 
-@router.get("/linkedin/authorize")
+@router.get("/linkedin/authorize", dependencies=[RateLimitAuthStart])
 def authorize(settings: SettingsDep) -> RedirectResponse:
     if not settings.linkedin_client_id or not settings.linkedin_client_secret:
         raise AppError(

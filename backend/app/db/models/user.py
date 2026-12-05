@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     Boolean,
@@ -23,6 +24,10 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+
+if TYPE_CHECKING:
+    from app.db.models.ai import AICredential, AIUsageEvent
+    from app.db.models.job import Job, UserProfile
 
 
 class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -54,6 +59,18 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     sessions: Mapped[list[AuthSession]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    ai_credentials: Mapped[list[AICredential]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    ai_usage_events: Mapped[list[AIUsageEvent]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    jobs: Mapped[list[Job]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
+    profile: Mapped[UserProfile] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True, uselist=False
     )
 
 
