@@ -64,7 +64,13 @@ class Settings(BaseSettings):
     demo_enabled: bool = False
     publish_enabled: bool = False
 
-    max_request_bytes: int = 1_048_576
+    #: Global request cap. It must sit above `max_import_bytes` so multipart
+    #: framing does not reject a file that is itself within the import limit.
+    max_request_bytes: int = 4_194_304
+    #: Connections.csv is the only upload. 2 MB / 5 000 rows is generous for a
+    #: personal export and keeps parsing bounded on a free-tier instance.
+    max_import_bytes: int = 2_097_152
+    max_import_rows: int = 5_000
 
     #: Serve the built SPA from this API process. Same-origin by construction,
     #: which is the only setup where `SameSite=Lax` cookies work without a proxy.

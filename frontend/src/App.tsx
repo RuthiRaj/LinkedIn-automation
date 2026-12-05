@@ -1,7 +1,11 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 
 import { Shell } from "./components/Shell";
 import { SessionProvider, useSession } from "./lib/session";
+import { ConnectionDetail } from "./pages/network/ConnectionDetail";
+import { FollowUps } from "./pages/network/FollowUps";
+import { ImportCsv } from "./pages/network/ImportCsv";
+import { Network } from "./pages/network/Network";
 import { Dashboard } from "./pages/Dashboard";
 import { Landing } from "./pages/Landing";
 import { Login } from "./pages/Login";
@@ -37,10 +41,16 @@ export function App() {
               path="app"
               element={
                 <Protected>
-                  <Dashboard />
+                  <Outlet />
                 </Protected>
               }
-            />
+            >
+              <Route index element={<Dashboard />} />
+              <Route path="network" element={<Network />} />
+              <Route path="network/:connectionId" element={<ConnectionDetail />} />
+              <Route path="follow-ups" element={<FollowUps />} />
+              <Route path="import" element={<ImportCsv />} />
+            </Route>
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

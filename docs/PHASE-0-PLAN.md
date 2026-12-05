@@ -792,7 +792,7 @@ required:
 - Redaction of provider key prefixes and JSON-shaped secrets; idempotent logging setup.
 - Config-accurate privacy page (publishing/AI paragraphs only appear when enabled).
 
-Verified: **134 backend tests, 95.5% branch coverage**, `mypy --strict` clean, ruff clean,
+Verified: **181 backend tests, 94% branch coverage**, `mypy --strict` clean, ruff clean,
 **15 frontend tests**, `tsc` clean, production build 88 kB gzipped, and a live smoke test of the
 single-origin image (SPA, deep links, `/healthz`, `/config`, 401 on `/auth/me`).
 

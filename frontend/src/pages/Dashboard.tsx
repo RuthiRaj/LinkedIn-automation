@@ -1,4 +1,24 @@
+import { Link } from "react-router-dom";
+
 import { useSession } from "../lib/session";
+
+const quickLinks = [
+  {
+    to: "/app/import",
+    title: "Import your network",
+    body: "Upload the Connections.csv you downloaded from LinkedIn. The file is parsed once, then discarded.",
+  },
+  {
+    to: "/app/network",
+    title: "Browse your network",
+    body: "Everyone you imported, with private notes, tags and follow-up dates.",
+  },
+  {
+    to: "/app/follow-ups",
+    title: "See who to follow up with",
+    body: "Reminders built from your own dates, tags and notes — always with the reason shown.",
+  },
+];
 
 export function Dashboard() {
   const { me, config } = useSession();
@@ -12,11 +32,28 @@ export function Dashboard() {
         <h1 className="text-3xl font-bold tracking-tight">
           Welcome{me.user.name ? `, ${me.user.name.split(" ")[0]}` : ""}
         </h1>
-        <p className="text-slate-600 dark:text-slate-300">
-          This is the Phase 1 shell: sign-in, sessions and account state are live. Drafting,
-          connections and publishing arrive in the next phases.
+        <p className="max-w-2xl text-slate-600 dark:text-slate-300">
+          Your network CRM is live: import your connections, keep private notes,
+          and get follow-up reminders you can actually verify. Drafting and
+          publishing arrive in later phases.
         </p>
       </header>
+
+      <section aria-labelledby="quick-heading" className="grid gap-4 sm:grid-cols-3">
+        <h2 id="quick-heading" className="sr-only">
+          Get started
+        </h2>
+        {quickLinks.map((quickLink) => (
+          <Link
+            key={quickLink.to}
+            to={quickLink.to}
+            className="block rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-brand-600 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-500"
+          >
+            <h3 className="font-semibold">{quickLink.title}</h3>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{quickLink.body}</p>
+          </Link>
+        ))}
+      </section>
 
       <section aria-labelledby="account-heading" className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">

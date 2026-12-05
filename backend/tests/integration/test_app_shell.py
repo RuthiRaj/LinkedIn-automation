@@ -35,8 +35,8 @@ def test_unknown_route_is_404(client: TestClient) -> None:
 def test_oversized_body_is_rejected(client: TestClient) -> None:
     response = client.post(
         "/api/v1/auth/logout",
-        content=b"x" * 2_000_000,
-        headers={"Content-Type": "application/json", "Content-Length": "2000000"},
+        content=b"x" * 5_000_000,
+        headers={"Content-Type": "application/json", "Content-Length": "5000000"},
     )
     assert response.status_code == 413
     assert response.json()["title"] == "payload_too_large"

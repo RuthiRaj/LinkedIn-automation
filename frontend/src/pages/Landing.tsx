@@ -23,7 +23,7 @@ export function Landing() {
   return (
     <div className="space-y-14">
       <section className="space-y-6">
-        <p className="text-sm font-semibold uppercase tracking-widest text-brand-600 dark:text-brand-500">
+        <p className="text-sm font-semibold uppercase tracking-widest text-brand-700 dark:text-brand-500">
           Draft · Organise · Remember
         </p>
         <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-balance sm:text-5xl">

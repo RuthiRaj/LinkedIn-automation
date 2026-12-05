@@ -106,7 +106,38 @@ roughly a year after release (`202601` sunsets 2027-01-15). Each quarter:
 2. Bump `LINKEDIN_API_VERSION` in `render.yaml` and `.env.example`.
 3. Run the publishing tests and one manual publish on a test account.
 
-## 8. Verification log
+## 8. Real-world login checklist
+
+Automated tests cover the OAuth flow against a fake LinkedIn. This is the
+manual pass that proves it works against the **real** one. Run it after the
+first deploy, after changing redirect URIs, and once per phase that touches
+auth.
+
+1. **Deploy the backend** (Render free tier) and note its base URL.
+2. **Register the redirect URI** in the LinkedIn app settings — Auth →
+   OAuth 2.0 settings:
+   `https://<service>.onrender.com/api/v1/auth/linkedin/callback`.
+   It must match byte-for-byte: HTTPS, no trailing slash, no query string.
+3. **Set the environment** on the service: `LINKEDIN_CLIENT_ID`,
+   `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_REDIRECT_URI` (same URL as step 2),
+   `APP_BASE_URL`, and a generated `ENCRYPTION_KEY`.
+4. **Open the deployed app**, choose "Sign in with LinkedIn", and complete the
+   real consent screen with a real account.
+5. **Expect**: a redirect back to `/app`, the header showing your name, and
+   `GET /api/v1/auth/me` returning `linkedin_connected: true`.
+6. **Refresh the page** — the session cookie must survive a reload.
+7. **Sign out**, then sign in again — a new session must start cleanly.
+8. **Sign in a second time 31+ days later** (or simulate by clearing
+   `last_seen_at`): the app must show the session as expired, not an error.
+9. **Token expiry path**: when the stored access token is within 7 days of
+   expiry (or `token_expires_at` is edited to the past in the database), the
+   header must show the **"Reconnect LinkedIn"** prompt instead of failing
+   silently.
+10. **Failure paths**: cancel on the consent screen (`user_cancelled_login`)
+    and submit a tampered `state` — both must land on `/login?error=<code>`
+    with a readable message, never a blank page.
+
+## 9. Verification log
 
 | Claim | Reality (2026-12-04) |
 | --- | --- |
