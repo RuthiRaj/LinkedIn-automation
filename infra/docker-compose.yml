@@ -1,0 +1,46 @@
+# Production-shaped local stack: Postgres instead of SQLite, the real image.
+#
+#   docker compose up --build
+#   open http://localhost:8000
+#
+# Copy backend/.env.example to .env first and fill in ENCRYPTION_KEY.
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: copilot
+      POSTGRES_PASSWORD: copilot
+      POSTGRES_DB: linkedin_copilot
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U copilot -d linkedin_copilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ../backend/.env
+    environment:
+      ENVIRONMENT: dev
+      DATABASE_URL: postgresql+psycopg://copilot:copilot@db:5432/linkedin_copilot
+      APP_BASE_URL: http://localhost:8000
+      API_BASE_URL: http://localhost:8000
+      ALLOWED_ORIGINS: http://localhost:8000
+      LINKEDIN_REDIRECT_URI: http://localhost:8000/api/v1/auth/linkedin/callback
+      SERVE_SPA: "true"
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:

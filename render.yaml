@@ -1,0 +1,59 @@
+# Render Blueprint. One free web service serving the SPA and the API on the
+# same origin — which is what makes the SameSite=Lax session cookie work.
+#
+# Database: Neon free Postgres, NOT Render Postgres. Render's free database
+# expires 30 days after creation; Neon's free plan is permanent.
+# Create it at https://neon.tech, then paste the pooled connection string into
+# DATABASE_URL below (the blueprint prompts for it on first apply).
+#
+# Apply with: Render dashboard -> New -> Blueprint -> this repository.
+services:
+  - type: web
+    name: linkedin-copilot
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /readyz
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: prod
+      - key: DATABASE_URL
+        sync: false
+      # Generate a Fernet key locally and paste it here:
+      #   uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: API_BASE_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: LINKEDIN_CLIENT_ID
+        sync: false
+      - key: LINKEDIN_CLIENT_SECRET
+        sync: false
+      - key: LINKEDIN_REDIRECT_URI
+        sync: false
+      - key: LINKEDIN_SCOPES
+        value: openid profile email
+      - key: LINKEDIN_API_VERSION
+        value: "202611"
+      # AI is bring-your-own-key. Pick a provider preset or leave it off; there
+      # is no operator key, so this service cannot incur inference cost.
+      - key: AI_PROVIDER
+        value: none
+      - key: AI_BASE_URL
+        value: ""
+      - key: MODEL_FAST
+        value: ""
+      - key: MODEL_QUALITY
+        value: ""
+      - key: DEMO_ENABLED
+        value: "false"
+      - key: PUBLISH_ENABLED
+        value: "false"
+      - key: SERVE_SPA
+        value: "true"
