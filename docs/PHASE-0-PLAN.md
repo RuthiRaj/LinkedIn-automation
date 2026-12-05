@@ -840,14 +840,15 @@ deferred to a later "polish" pass.
 
 | Requirement | Phase | Test that proves it |
 |---|---|---|
-| Job assistant uses only the stored profile; unsupported JD requirements become explicit gaps | 4 | profile without a required skill → output contains a gap, never a claim |
+| Job assistant uses only the stored profile; unsupported JD requirements become explicit gaps | 3 | profile without a required skill → output contains a gap, never a claim |
 | "Reach out this week" reasons come from stored data, not AI guesses | 4 | recommendation reason matches `last_contacted` / tags / notes deterministically |
-| Connection notes: 3 variants with distinct labeled angles, ≤300 chars, near-duplicates rejected | 3 | 3 labeled variants, length assertion, similarity rejection |
-| Content Studio: multiple editable voice profiles per user; drafts record which profile was used | 3 | create/edit/delete; draft row stores `voice_profile_id` |
-| Publishing: rendered preview + character count before the intent token; never publish without confirm | 4 | publish blocked without preview/intent; char count shown |
+| Connection notes: 3 variants with distinct labeled angles, ≤300 chars, near-duplicates rejected | 4 | 3 labeled variants, length assertion, similarity rejection |
+| Content Studio: multiple editable voice profiles per user; drafts record which profile was used | 4 | create/edit/delete; draft row stores `voice_profile_id` |
+| Publishing: rendered preview + character count before the intent token; never publish without confirm | 5 | publish blocked without preview/intent; char count shown |
 | API keys encrypted at rest, never returned or exposed in frontend | 3 | response/log scan for key patterns fails the test if found |
+| Rate limiting per phase: auth, import, AI, global (real 429 test) | 3 | integration test that triggers 429, UI handles it |
 | CSV: strict type/size/columns/row-cap validation + "delete this import" cascade | 2 | malformed files rejected; deleting an import removes its connections/notes |
-| Privacy: full cascading deletion + documented retention, enforced by a cleanup job | 2/5 | delete account removes every row; cleanup job removes expired data |
+| Privacy: full cascading deletion + documented retention, enforced by a cleanup job | 5 | delete account removes every row; cleanup job removes expired data |
 
 **Retention policy (published on `/privacy` and enforced by the cleanup job):**
 
