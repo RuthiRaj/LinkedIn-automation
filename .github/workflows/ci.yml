@@ -121,6 +121,35 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=high
 
+  authorship:
+    name: commit authorship
+    runs-on: ubuntu-latest
+    # Only meaningful for pushes to this repository. Fork PRs and GitHub-
+    # generated merge commits are out of scope here.
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify every commit is authored and committed by the owner
+        run: |
+          set -euo pipefail
+          EXPECTED="287398252+RuthiRaj@users.noreply.github.com"
+          bad=0
+          for sha in $(git rev-list HEAD); do
+            author=$(git show -s --format='%ae' "$sha")
+            committer=$(git show -s --format='%ce' "$sha")
+            if [ "$author" != "$EXPECTED" ] || [ "$committer" != "$EXPECTED" ]; then
+              echo "::error::Commit $sha author=$author committer=$committer"
+              bad=1
+            fi
+          done
+          if [ "$bad" -ne 0 ]; then
+            echo "Every commit must be authored and committed by $EXPECTED."
+            exit 1
+          fi
+          echo "All $(git rev-list --count HEAD) commit(s) authored and committed by $EXPECTED."
+
   secrets:
     name: secret scan
     runs-on: ubuntu-latest
