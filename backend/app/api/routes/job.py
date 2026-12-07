@@ -11,7 +11,14 @@ from typing import TYPE_CHECKING
 
 from fastapi import APIRouter
 
-from app.deps import CsrfProtected, DbDep, RateLimitAiGeneration, RateLimitAiGenerationIp, UserDep
+from app.deps import (
+    CsrfProtected,
+    DbDep,
+    RateLimitAiGeneration,
+    RateLimitAiGenerationHourly,
+    RateLimitAiGenerationIp,
+    UserDep,
+)
 from app.errors import AppError
 from app.schemas.job import (
     JobArtifactGenerate,
@@ -129,7 +136,12 @@ def reorder_jobs_route(
     "/{job_id}/artifacts",
     response_model=JobArtifactOut,
     status_code=201,
-    dependencies=[CsrfProtected, RateLimitAiGeneration, RateLimitAiGenerationIp],
+    dependencies=[
+        CsrfProtected,
+        RateLimitAiGeneration,
+        RateLimitAiGenerationHourly,
+        RateLimitAiGenerationIp,
+    ],
 )
 def generate_artifact_route(
     job_id: uuid.UUID,

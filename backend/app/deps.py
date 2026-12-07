@@ -98,4 +98,7 @@ CsrfProtected = Depends(require_csrf)
 RateLimitAuthStart = Depends(rate_limit_dependency(RateLimitBucket.AUTH_START))
 RateLimitCsvImport = Depends(rate_limit_dependency(RateLimitBucket.CSV_IMPORT))
 RateLimitAiGeneration = Depends(rate_limit_dependency(RateLimitBucket.AI_GENERATION_USER))
+RateLimitAiGenerationHourly = Depends(
+    rate_limit_dependency(RateLimitBucket.AI_GENERATION_USER_HOURLY)
+)
 RateLimitAiGenerationIp = Depends(rate_limit_dependency(RateLimitBucket.AI_GENERATION_IP))

@@ -30,7 +30,8 @@ class RateLimitBucket(Enum):
 
     AUTH_START = "auth_start"  # 10/hour/IP
     CSV_IMPORT = "csv_import"  # 3/hour
-    AI_GENERATION_USER = "ai_generation_user"  # 10/min, 60/hour per user
+    AI_GENERATION_USER = "ai_generation_user"  # 10/min per user
+    AI_GENERATION_USER_HOURLY = "ai_generation_user_hourly"  # 60/hour per user
     AI_GENERATION_IP = "ai_generation_ip"  # 30/min per IP
     GLOBAL = "global"  # 300 req/min/IP
 
@@ -48,6 +49,7 @@ RATE_LIMIT_CONFIGS: dict[RateLimitBucket, RateLimitConfig] = {
     RateLimitBucket.AUTH_START: RateLimitConfig(requests=10, window_seconds=3600),
     RateLimitBucket.CSV_IMPORT: RateLimitConfig(requests=3, window_seconds=3600),
     RateLimitBucket.AI_GENERATION_USER: RateLimitConfig(requests=10, window_seconds=60),
+    RateLimitBucket.AI_GENERATION_USER_HOURLY: RateLimitConfig(requests=60, window_seconds=3600),
     RateLimitBucket.AI_GENERATION_IP: RateLimitConfig(requests=30, window_seconds=60),
     RateLimitBucket.GLOBAL: RateLimitConfig(requests=300, window_seconds=60),
 }
@@ -163,7 +165,10 @@ def rate_limit_dependency(
         ip = client.host if client else "unknown"
 
         # Determine key based on bucket
-        if bucket == RateLimitBucket.AI_GENERATION_USER:
+        if bucket in {
+            RateLimitBucket.AI_GENERATION_USER,
+            RateLimitBucket.AI_GENERATION_USER_HOURLY,
+        }:
             # For AI generation, prefer user ID from session if available
             # The session is available via request.state.session (set by SessionMiddleware)
             user_id = getattr(request.state, "session", None)

@@ -23,9 +23,10 @@ from tests.integration.test_network import (
     upload,
 )
 
-TENANT_PARAMS = frozenset({"connection_id", "import_id", "tag_id"})
+TENANT_PARAMS = frozenset({"connection_id", "import_id", "tag_id", "job_id", "artifact_id"})
 
 CASES: tuple[tuple[str, str, dict[str, Any] | None], ...] = (
+    # Phase 2: Network CRM
     ("GET", "/api/v1/connections/{connection_id}", None),
     ("PATCH", "/api/v1/connections/{connection_id}", {"status": "archived"}),
     ("DELETE", "/api/v1/connections/{connection_id}", None),
@@ -35,6 +36,13 @@ CASES: tuple[tuple[str, str, dict[str, Any] | None], ...] = (
     ("DELETE", "/api/v1/imports/{import_id}", None),
     ("PATCH", "/api/v1/tags/{tag_id}", {"name": "Renamed"}),
     ("DELETE", "/api/v1/tags/{tag_id}", None),
+    # Phase 3: Job Tracker
+    ("GET", "/api/v1/jobs/{job_id}", None),
+    ("PATCH", "/api/v1/jobs/{job_id}", {"role_title": "Updated Title"}),
+    ("DELETE", "/api/v1/jobs/{job_id}", None),
+    ("GET", "/api/v1/jobs/{job_id}/artifacts", None),
+    ("POST", "/api/v1/jobs/{job_id}/artifacts", {"kind": "cover_letter", "profile_id": None}),
+    ("GET", "/api/v1/jobs/artifacts/{artifact_id}", None),
 )
 
 
@@ -46,6 +54,22 @@ def matrix(app: Any, fake_linkedin: FakeLinkedIn) -> dict[str, Any]:
     imported = import_rows(owner, owner_headers, "Jane,Doe,,,Acme,Engineer,12 Mar 2021")
     connection = first_connection(owner)
     tag = owner.post("/api/v1/tags", json={"name": "Owner tag"}, headers=owner_headers).json()
+
+    # Create a job for Phase 3 tenancy tests
+    job_resp = owner.post(
+        "/api/v1/jobs",
+        json={"role_title": "Test Role", "company": "Test Company"},
+        headers=owner_headers,
+    )
+    job = job_resp.json()
+
+    # Create an artifact for Phase 3 tenancy tests
+    artifact_resp = owner.post(
+        f"/api/v1/jobs/{job['id']}/artifacts",
+        json={"kind": "cover_letter", "profile_id": None},
+        headers=owner_headers,
+    )
+    artifact = artifact_resp.json()
 
     intruder, intruder_headers = login(
         app, fake_linkedin, sub="matrix-intruder", email="matrix-intruder@example.test"
@@ -59,6 +83,8 @@ def matrix(app: Any, fake_linkedin: FakeLinkedIn) -> dict[str, Any]:
             "connection_id": connection["id"],
             "import_id": imported["id"],
             "tag_id": tag["id"],
+            "job_id": job["id"],
+            "artifact_id": artifact["id"],
         },
     }
 

@@ -162,7 +162,7 @@ names), `note` (`detail` = the follow-up note), `in_window`.
 | GET | `/api/v1/jobs/{job_id}` | Get job with artifacts. `JobDetailOut`. |
 | PATCH | `/api/v1/jobs/{job_id}` | Update fields. `extract: true` re-extracts skills from JD. CSRF. |
 | DELETE | `/api/v1/jobs/{job_id}` | Delete job (and artifacts). CSRF. `204`. |
-| POST | `/api/v1/jobs/reorder` | Reorder jobs via `job_ids` array. CSRF. `204`. |
+| POST | `/api/v1/jobs/reorder` | Reorder jobs. Body is a bare JSON array of job ids. CSRF. `204`. |
 
 `JobCreate`: `role_title`, `company`, `location`, `employment_type`, `jd_text`, `status`, `extract`.
 
@@ -176,7 +176,7 @@ Generated from job profiles. Phase 3 uses template-based generation with explici
 | ------ | ---- | ------- |
 | POST | `/api/v1/jobs/{job_id}/artifacts` | Generate artifact (`type: cover_letter \| resume_bullets \| interview_prep`). CSRF + rate limit. `201 JobArtifactOut`. |
 | GET | `/api/v1/jobs/{job_id}/artifacts` | List artifacts for a job. `PaginatedArtifacts`. |
-| GET | `/api/v1/artifacts/{artifact_id}` | Get specific artifact. `JobArtifactOut`. |
+| GET | `/api/v1/jobs/artifacts/{artifact_id}` | Get specific artifact. `JobArtifactOut`. |
 
 `JobArtifactOut`: `id`, `job_id`, `kind`, `type`, `content`, `gaps`, `gaps_detected`, `generation_metadata`, `version`, `created_at`.
 
@@ -220,23 +220,28 @@ AI API keys are encrypted at rest using MultiFernet and stored in a `SecretBox`.
 
 ## Rate Limiting (Phase 3)
 
-Rate limits apply based on resource type:
+Rate limits apply per bucket. Each bucket keeps its own window.
 
 | Resource | Limit | Scope |
 | -------- | ----- | ----- |
-| Auth | 10/min | IP |
-| CSV Import | 5/hour | User |
-| AI Generation | 20/hour | User + IP |
-| Global | 1000/hour | User |
+| Auth start | 10/hour | IP |
+| CSV import | 3/hour | IP |
+| AI generation | 10/min and 60/hour | User |
+| AI generation | 30/min | IP |
+| Global | 300/min | IP |
 
-Rate limit errors return `429 Too Many Requests` with `Retry-After` header.
+Every limit check returns a `429 Too Many Requests` with a `Retry-After`
+header (seconds) and an RFC 7807 problem body when exceeded.
 
 ## Authentication Errors
 
 429 responses include:
-- `Retry-After` header with seconds until reset
-- `X-RateLimit-Remaining` and `X-RateLimit-Reset` headers
+
+- `Retry-After` header with seconds until reset.
 
 ## Future phases
 
-Jobs, AI drafting, content and publishing are complete. The SPA may call all routes on this page.
+Phase 3 covers rate limiting, the AI provider layer and the Job Tracker. The
+SPA may call only the routes on this page. Connection-note variants, the
+Content Studio, publishing and the remaining hardening work arrive in later
+phases.

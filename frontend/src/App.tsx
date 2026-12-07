@@ -7,10 +7,14 @@ import { FollowUps } from "./pages/network/FollowUps";
 import { ImportCsv } from "./pages/network/ImportCsv";
 import { Network } from "./pages/network/Network";
 import { Dashboard } from "./pages/Dashboard";
+import { JobDetail } from "./pages/jobs/JobDetail";
+import { Jobs } from "./pages/jobs/Jobs";
 import { Landing } from "./pages/Landing";
 import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
 import { Privacy } from "./pages/Privacy";
+import { Profile } from "./pages/Profile";
+import { Settings } from "./pages/Settings";
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { status } = useSession();
@@ -50,6 +54,10 @@ export function App() {
               <Route path="network/:connectionId" element={<ConnectionDetail />} />
               <Route path="follow-ups" element={<FollowUps />} />
               <Route path="import" element={<ImportCsv />} />
+              <Route path="jobs" element={<Jobs />} />
+              <Route path="jobs/:jobId" element={<JobDetail />} />
+              <Route path="profile" element={<Profile />} />
+              <Route path="settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Route>

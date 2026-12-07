@@ -18,6 +18,21 @@ const quickLinks = [
     title: "See who to follow up with",
     body: "Reminders built from your own dates, tags and notes — always with the reason shown.",
   },
+  {
+    to: "/app/jobs",
+    title: "Track job applications",
+    body: "A kanban for every role, with skills extracted from the description and drafts built from your profile.",
+  },
+  {
+    to: "/app/profile",
+    title: "Fill in your profile",
+    body: "Your factual summary, skills and experience — the only source drafts may draw from.",
+  },
+  {
+    to: "/app/settings",
+    title: "Bring your own AI key",
+    body: "Add a provider key so drafting can run. It is encrypted and never shown again.",
+  },
 ];
 
 export function Dashboard() {
@@ -34,8 +49,8 @@ export function Dashboard() {
         </h1>
         <p className="max-w-2xl text-slate-600 dark:text-slate-300">
           Your network CRM is live: import your connections, keep private notes,
-          and get follow-up reminders you can actually verify. Drafting and
-          publishing arrive in later phases.
+          get follow-up reminders you can verify, and draft job application text
+          from your own profile. Publishing to LinkedIn arrives in a later phase.
         </p>
       </header>
 
@@ -96,11 +111,11 @@ export function Dashboard() {
         className="rounded-2xl border border-dashed border-slate-300 p-6 dark:border-slate-700"
       >
         <h2 id="next-heading" className="text-lg font-semibold">
-          Nothing to approve yet
+          Drafts stay drafts
         </h2>
         <p className="mt-2 max-w-2xl text-slate-600 dark:text-slate-300">
-          When drafting arrives, every generated post will wait here as a draft. You will be able to
-          edit it, discard it, or approve it — and only then will it be published to LinkedIn.
+          Every generated cover letter or resume bullet is a draft you copy yourself. When publishing
+          arrives, posts will wait for your explicit approval — nothing is sent automatically.
         </p>
       </section>
     </div>

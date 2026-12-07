@@ -20,7 +20,10 @@ import json
 from datetime import UTC, date, datetime, timedelta
 
 from app.config import get_settings
+from app.core.crypto import SecretBox
 from app.core.sessions import create_session
+from app.db.models.ai import AICredential, AIUsageEvent
+from app.db.models.job import Job, JobArtifact, UserProfile
 from app.db.models.network import Connection, ConnectionNote, ConnectionTag, Import, Tag
 from app.db.models.user import User
 from app.db.session import create_engine_from_settings, create_session_factory
@@ -294,6 +297,215 @@ def main() -> None:
                     )
                 )
 
+        # --- Phase 3 demo data: profile, jobs, artifacts, AI usage -------------
+        db.add(
+            UserProfile(
+                user_id=user.id,
+                summary=(
+                    "Product engineer who builds accessible, well-tested interfaces and the "
+                    "design systems behind them."
+                ),
+                skills=["TypeScript", "React", "Accessibility", "Design systems", "PostgreSQL"],
+                experience=[
+                    {
+                        "title": "Product Engineer",
+                        "company": "Analytical Engines",
+                        "dates": "2022 – present",
+                        "highlights": [
+                            "Rebuilt the component library on accessible primitives.",
+                            "Cut the production bundle by 40%.",
+                        ],
+                    },
+                    {
+                        "title": "Frontend Engineer",
+                        "company": "Meridian",
+                        "dates": "2019 – 2022",
+                        "highlights": ["Shipped the first design-token pipeline."],
+                    },
+                ],
+                education=[
+                    {
+                        "institution": "State University",
+                        "degree": "BSc Computer Science",
+                        "dates": "2015 – 2019",
+                    }
+                ],
+                achievements=["Spoke at Config about design tokens"],
+                linkedin_url="https://www.linkedin.com/in/robin-demo",
+                portfolio_url="https://robin.example.test",
+            )
+        )
+        db.flush()
+
+        job_specs: list[dict[str, object]] = [
+            {
+                "role_title": "Senior Product Engineer",
+                "company": "Northwind Studio",
+                "location": "Remote",
+                "employment_type": "Full-time",
+                "status": "saved",
+                "skills": ["TypeScript", "React", "Design systems"],
+                "seniority": "senior",
+                "years": 5,
+                "comp_hints": ["$150k–$180k"],
+                "keywords": ["accessibility", "design tokens"],
+                "jd_text": (
+                    "Northwind Studio is hiring a senior product engineer to own our design "
+                    "system. You will build accessible TypeScript and React components, "
+                    "partner with designers, and raise the bar for quality."
+                ),
+            },
+            {
+                "role_title": "Staff Frontend Engineer",
+                "company": "Lumen Labs",
+                "location": "Berlin",
+                "employment_type": "Full-time",
+                "status": "applied",
+                "skills": ["TypeScript", "React", "GraphQL"],
+                "seniority": "staff",
+                "years": 7,
+                "comp_hints": ["€95k–€120k"],
+                "keywords": ["platform", "developer experience"],
+                "jd_text": (
+                    "We need a staff frontend engineer to lead our web platform, improve "
+                    "developer experience, and mentor engineers across the org."
+                ),
+                "artifacts": [
+                    {
+                        "kind": "cover_letter",
+                        "version": 1,
+                        "content": (
+                            "Dear Lumen Labs team,\n\nI build accessible TypeScript and React "
+                            "interfaces and the design systems that keep them consistent. At "
+                            "Analytical Engines I rebuilt our component library on accessible "
+                            "primitives and cut the production bundle by 40%."
+                        ),
+                        "gaps": ["Kubernetes (requested, not in your profile)"],
+                    },
+                    {
+                        "kind": "cover_letter",
+                        "version": 2,
+                        "content": (
+                            "Dear Lumen Labs team,\n\nI would like to lead your web platform. My "
+                            "work centres on accessible TypeScript and React, with a track record "
+                            "of rebuilding component libraries and reducing bundle size."
+                        ),
+                        "gaps": ["Kubernetes (requested, not in your profile)"],
+                    },
+                    {
+                        "kind": "resume_bullets",
+                        "version": 1,
+                        "content": (
+                            "- Rebuilt the component library on accessible primitives "
+                            "(TypeScript, React).\n"
+                            "- Cut the production bundle by 40%.\n"
+                            "- Shipped the first design-token pipeline at Meridian."
+                        ),
+                        "gaps": [],
+                    },
+                ],
+            },
+            {
+                "role_title": "Design Systems Lead",
+                "company": "Kite",
+                "location": "Remote",
+                "employment_type": "Full-time",
+                "status": "interview",
+                "skills": ["Design systems", "Figma", "React"],
+                "seniority": "lead",
+                "years": 6,
+                "comp_hints": [],
+                "keywords": ["tokens", "documentation"],
+                "jd_text": "Lead our design systems practice across web and mobile.",
+            },
+            {
+                "role_title": "Principal Engineer",
+                "company": "Orbit",
+                "location": "London",
+                "employment_type": "Full-time",
+                "status": "offer",
+                "skills": ["Architecture", "TypeScript"],
+                "seniority": "principal",
+                "years": 10,
+                "comp_hints": ["£120k+"],
+                "keywords": ["architecture"],
+                "jd_text": "Set technical direction for our platform group.",
+            },
+            {
+                "role_title": "Engineering Manager",
+                "company": "Stackline",
+                "location": "Remote",
+                "employment_type": "Full-time",
+                "status": "rejected",
+                "skills": ["Leadership", "Hiring"],
+                "seniority": "manager",
+                "years": 8,
+                "comp_hints": [],
+                "keywords": ["people"],
+                "jd_text": "Manage a team of eight engineers.",
+            },
+        ]
+
+        job_ids: dict[str, str] = {}
+        for order, spec in enumerate(job_specs):
+            job = Job(
+                user_id=user.id,
+                role_title=str(spec["role_title"]),
+                company=str(spec["company"]),
+                location=str(spec["location"]),
+                employment_type=str(spec["employment_type"]),
+                status=str(spec["status"]),
+                jd_text=str(spec["jd_text"]),
+                skills=spec["skills"],  # type: ignore[arg-type]
+                seniority=str(spec["seniority"]),
+                years=spec["years"],  # type: ignore[arg-type]
+                comp_hints=spec["comp_hints"],  # type: ignore[arg-type]
+                keywords=spec["keywords"],  # type: ignore[arg-type]
+                sort_order=order,
+            )
+            db.add(job)
+            db.flush()
+            job_ids[str(spec["role_title"])] = str(job.id)
+
+            for artifact_spec in spec.get("artifacts", []):  # type: ignore[union-attr]
+                db.add(
+                    JobArtifact(
+                        user_id=user.id,
+                        job_id=job.id,
+                        kind=str(artifact_spec["kind"]),
+                        content=str(artifact_spec["content"]),
+                        gaps=list(artifact_spec["gaps"]),  # type: ignore[arg-type]
+                        version=int(artifact_spec["version"]),
+                        generation_metadata={"source": "demo", "provider": "none"},
+                    )
+                )
+
+        # A saved (fake) provider key so Settings shows the masked hint.
+        demo_key = "demo" + "-provider" + "-key" + "-1234"
+        box = SecretBox(get_settings().fernet_keys)
+        db.add(
+            AICredential(
+                user_id=user.id,
+                api_key_enc=box.encrypt(demo_key),
+                key_hint=demo_key[-4:],
+            )
+        )
+
+        for index, feature in enumerate(("cover_letter", "resume_bullets", "interview_prep")):
+            db.add(
+                AIUsageEvent(
+                    user_id=user.id,
+                    provider="openai",
+                    feature=feature,
+                    model="gpt-4o-mini",
+                    input_tokens=600 + index * 120,
+                    output_tokens=240 + index * 40,
+                    latency_ms=900 + index * 250,
+                    status="success",
+                    created_at=datetime.now(UTC) - timedelta(hours=index + 1),
+                )
+            )
+
         db.commit()
 
         _session, token = create_session(db, user, settings)
@@ -305,6 +517,7 @@ def main() -> None:
                     "token": token,
                     "user_id": str(user.id),
                     "connections": ids,
+                    "jobs": job_ids,
                 }
             )
         )

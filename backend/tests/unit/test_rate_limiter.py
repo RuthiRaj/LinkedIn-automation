@@ -45,6 +45,21 @@ class TestRateLimiter:
         result_ai = limiter.is_allowed("user:1", RateLimitBucket.AI_GENERATION_USER)
         assert result_ai.remaining == 9  # separate bucket per type
 
+    def test_hourly_ai_bucket_is_independent_of_minute_bucket(self) -> None:
+        limiter = RateLimiter()
+        minute = limiter.is_allowed("user:1", RateLimitBucket.AI_GENERATION_USER)
+        hourly = limiter.is_allowed("user:1", RateLimitBucket.AI_GENERATION_USER_HOURLY)
+        assert minute.remaining == 9
+        assert hourly.remaining == 59
+
+    def test_hourly_ai_bucket_blocks_after_sixty(self) -> None:
+        limiter = RateLimiter()
+        for _ in range(60):
+            assert limiter.is_allowed("user:1", RateLimitBucket.AI_GENERATION_USER_HOURLY).allowed
+        blocked = limiter.is_allowed("user:1", RateLimitBucket.AI_GENERATION_USER_HOURLY)
+        assert blocked.allowed is False
+        assert blocked.retry_after_seconds > 0
+
     def test_blocks_when_exhausted(self) -> None:
         limiter = RateLimiter()
         # AUTH_START allows 10 requests
@@ -206,6 +221,25 @@ class TestRateLimitDependency:
         dep = rate_limit_dependency(RateLimitBucket.AI_GENERATION_USER)
         await dep(mock_request)
         # Verify the key used was user:user-123
+        mock_limiter.is_allowed.assert_called_once()
+        args, _ = mock_limiter.is_allowed.call_args
+        assert args[0] == "user:user-123"
+
+    @pytest.mark.asyncio
+    async def test_uses_user_key_for_hourly_ai_generation(self) -> None:
+        mock_request = MagicMock(spec=Request)
+        mock_limiter = MagicMock(spec=RateLimiter)
+        mock_limiter.is_allowed.return_value = RateLimitResult(
+            allowed=True, remaining=59, retry_after_seconds=0, bucket="ai_generation_user_hourly"
+        )
+        mock_request.app.state.rate_limiter = mock_limiter
+        mock_request.client.host = "127.0.0.1"
+        mock_session = MagicMock()
+        mock_session.user.id = "user-123"
+        mock_request.state.session = mock_session
+
+        dep = rate_limit_dependency(RateLimitBucket.AI_GENERATION_USER_HOURLY)
+        await dep(mock_request)
         mock_limiter.is_allowed.assert_called_once()
         args, _ = mock_limiter.is_allowed.call_args
         assert args[0] == "user:user-123"

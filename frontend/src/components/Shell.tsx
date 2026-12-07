@@ -56,11 +56,20 @@ export function Shell() {
                 <NavLink to="/app/network" className={navClass}>
                   Network
                 </NavLink>
+                <NavLink to="/app/jobs" className={navClass}>
+                  Jobs
+                </NavLink>
                 <NavLink to="/app/follow-ups" className={navClass}>
                   Follow-ups
                 </NavLink>
                 <NavLink to="/app/import" className={navClass}>
                   Import
+                </NavLink>
+                <NavLink to="/app/profile" className={navClass}>
+                  Profile
+                </NavLink>
+                <NavLink to="/app/settings" className={navClass}>
+                  Settings
                 </NavLink>
                 <button
                   type="button"

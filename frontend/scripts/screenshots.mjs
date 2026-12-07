@@ -28,6 +28,7 @@ const sessionText =
     : rawSession.toString("utf8");
 const session = JSON.parse(sessionText.replace(/^\uFEFF/, ""));
 const amaraId = session.connections["Amara Okafor"];
+const appliedJobId = session.jobs?.["Staff Frontend Engineer"];
 
 const anonymousPages = [
   { name: "landing", path: "/", ready: "main h1" },
@@ -41,6 +42,10 @@ const authenticatedPages = [
   { name: "connection", path: `/app/network/${amaraId}`, ready: "text=Amara Okafor" },
   { name: "follow-ups", path: "/app/follow-ups", ready: "text=This week" },
   { name: "import", path: "/app/import", ready: "text=Previous imports" },
+  { name: "jobs", path: "/app/jobs", ready: "text=Senior Product Engineer" },
+  { name: "job", path: `/app/jobs/${appliedJobId}`, ready: "text=Staff Frontend Engineer" },
+  { name: "profile", path: "/app/profile", ready: "text=Summary and skills" },
+  { name: "settings", path: "/app/settings", ready: "text=AI provider" },
 ];
 
 mkdirSync(OUT_DIR, { recursive: true });

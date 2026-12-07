@@ -166,6 +166,137 @@ export interface FollowUpList {
 }
 
 export type FollowUpWindow = FollowUpList["window"];
+
+// Phase 3: Job Tracker types
+export interface Job {
+  id: string;
+  role_title: string;
+  company: string;
+  location: string;
+  employment_type: string;
+  status: "saved" | "applied" | "interview" | "offer" | "rejected";
+  sort_order: number;
+  skills: string[];
+  seniority: string;
+  years: number | null;
+  comp_hints: string[];
+  keywords: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaginatedJobs {
+  total: number;
+  items: Job[];
+}
+
+export interface JobDetail extends Job {
+  jd_text: string;
+  artifacts: JobArtifact[];
+}
+
+export interface JobArtifact {
+  id: string;
+  job_id: string;
+  kind: string;
+  type: string;
+  content: string;
+  gaps: string[];
+  gaps_detected: string[];
+  generation_metadata: Record<string, unknown>;
+  version: number;
+  created_at: string;
+}
+
+export interface PaginatedArtifacts {
+  total: number;
+  items: JobArtifact[];
+}
+
+export interface ProfileExperience {
+  title?: string;
+  company?: string;
+  dates?: string;
+  highlights?: string[];
+}
+
+export interface ProfileEducation {
+  institution?: string;
+  degree?: string;
+  dates?: string;
+}
+
+export interface UserProfile {
+  id: string;
+  summary: string;
+  skills: string[];
+  experience: ProfileExperience[];
+  education: ProfileEducation[];
+  achievements: string[];
+  linkedin_url: string;
+  portfolio_url: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AICredential {
+  id: string;
+  key_hint: string;
+  rotated_at: string;
+}
+
+export interface AIUsageEvent {
+  id: string;
+  provider: string;
+  feature: string;
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+  latency_ms: number;
+  status: string;
+  error_code: string | null;
+  created_at: string;
+}
+
+export interface AIConfig {
+  ai_enabled: boolean;
+  provider: string;
+  model_fast: string;
+  model_quality: string;
+  base_url?: string | null;
+}
+
+// Helper types for creation payloads
+export type JobCreate = {
+  role_title: string;
+  company: string;
+  location?: string;
+  employment_type?: string;
+  jd_text?: string;
+  status?: Job["status"];
+  extract?: boolean;
+};
+
+export interface JobPatch {
+  role_title?: string;
+  company?: string;
+  location?: string;
+  employment_type?: string;
+  jd_text?: string;
+  status?: Job["status"];
+  sort_order?: number;
+  extract?: boolean;
+}
+
+export interface UserProfileCreate {
+  summary?: string;
+  skills?: string[];
+  experience?: ProfileExperience[];
+  education?: ProfileEducation[];
+  achievements?: string[];
+  linkedin_url?: string;
+  portfolio_url?: string;
+}
 export type ConnectionSort = "name" | "company" | "last_contacted" | "next_follow_up";
 export type ConnectionStatusFilter = "active" | "archived" | "all";
 
@@ -245,6 +376,63 @@ export const api = {
 
   followUps: (window: FollowUpWindow): Promise<FollowUpList> =>
     request<FollowUpList>(withQuery("/connections/follow-ups", { window })),
+
+  // Phase 3: Job Tracker
+  listJobs: (params?: { status?: string; limit?: number; offset?: number }): Promise<PaginatedJobs> =>
+    request<PaginatedJobs>(
+      withQuery("/jobs", {
+        status: params?.status,
+        limit: params?.limit,
+        offset: params?.offset,
+      }),
+    ),
+  getJob: (id: string): Promise<JobDetail> => request<JobDetail>(`/jobs/${id}`),
+  createJob: (payload: JobCreate): Promise<Job> =>
+    request<Job>("/jobs", { method: "POST", body: JSON.stringify(payload) }),
+  updateJob: (id: string, patch: JobPatch): Promise<Job> =>
+    request<Job>(`/jobs/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteJob: (id: string): Promise<void> =>
+    request<void>(`/jobs/${id}`, { method: "DELETE" }),
+  reorderJobs: (jobIds: string[]): Promise<void> =>
+    request<void>("/jobs/reorder", { method: "POST", body: JSON.stringify(jobIds) }),
+
+  generateArtifact: (
+    jobId: string,
+    payload: { type: "cover_letter" | "resume_bullets" | "interview_prep"; profile_id?: string },
+  ): Promise<JobArtifact> =>
+    request<JobArtifact>(`/jobs/${jobId}/artifacts`, {
+      method: "POST",
+      body: JSON.stringify({ type: payload.type, profile_id: payload.profile_id }),
+    }),
+  listArtifacts: (jobId: string): Promise<PaginatedArtifacts> =>
+    request<PaginatedArtifacts>(`/jobs/${jobId}/artifacts`),
+  getArtifact: (artifactId: string): Promise<JobArtifact> =>
+    request<JobArtifact>(`/jobs/artifacts/${artifactId}`),
+
+  // Phase 3: Profile
+  getProfile: (): Promise<UserProfile> => request<UserProfile>("/profile"),
+  createProfile: (payload: UserProfileCreate): Promise<UserProfile> =>
+    request<UserProfile>("/profile", { method: "POST", body: JSON.stringify(payload) }),
+  updateProfile: (payload: Partial<UserProfile>): Promise<UserProfile> =>
+    request<UserProfile>("/profile", { method: "PATCH", body: JSON.stringify(payload) }),
+
+  // Phase 3: AI Provider
+  getAIConfig: (): Promise<AIConfig> => request<AIConfig>("/ai/config"),
+  getAICredential: (): Promise<AICredential | null> => request<AICredential | null>("/ai/credential"),
+  setAICredential: (apiKey: string): Promise<AICredential> =>
+    request<AICredential>("/ai/credential", {
+      method: "PUT",
+      body: JSON.stringify({ api_key: apiKey }),
+    }),
+  deleteAICredential: (): Promise<void> =>
+    request<void>("/ai/credential", { method: "DELETE" }),
+  listAIUsage: (params?: { limit?: number; offset?: number }): Promise<AIUsageEvent[]> =>
+    request<AIUsageEvent[]>(
+      withQuery("/ai/usage", {
+        limit: params?.limit,
+        offset: params?.offset,
+      }),
+    ),
 };
 
 /** Full-page navigation: the OAuth handshake must not happen inside fetch(). */
