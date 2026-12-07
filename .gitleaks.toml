@@ -1,0 +1,23 @@
+# gitleaks configuration.
+#
+# The default rules stay enabled. The allowlist below covers one thing only:
+# obviously fake API keys that appear in tests and in the Phase 3 history. They
+# are not credentials, but the generic-api-key rule still scores their entropy
+# highly when they sit next to an `api_key` field name.
+#
+# Test fixtures now build these values at runtime. The entries stay so the
+# full-history scan (`gitleaks git . --log-opts="--all"`) does not fail on the
+# already-published Phase 3 commit.
+title = "LinkedIn Copilot"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake API keys used only in automated tests"
+regexTarget = "match"
+regexes = [
+  '''sk-test-valid-key-1234567890''',
+  '''sk-user-a-key-123456789012''',
+  '''sk-different-key-9876543210''',
+]
