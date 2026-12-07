@@ -100,6 +100,9 @@ class TestAICredentialFunctions:
         assert cred is not None
         assert cred.key_hint == "7890"
         assert cred.user_id == user.id
+        # At rest the key is ciphertext, never the plaintext value.
+        assert cred.api_key_enc != test_key.encode()
+        assert box.decrypt(cred.api_key_enc) == test_key
 
     def test_upsert_updates_existing(self, db: Session, user: User, box: SecretBox) -> None:
         # Construct keys at runtime to avoid gitleaks detection
