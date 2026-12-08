@@ -122,13 +122,12 @@ def delete_job_route(
 
 @router.post("/reorder", status_code=204, dependencies=[CsrfProtected])
 def reorder_jobs_route(
-    job_ids: list[str],
+    job_ids: list[uuid.UUID],
     user: UserDep,
     db: DbDep,
 ) -> None:
     """Reorder jobs (kanban drag-drop)."""
-    uuids = [uuid.UUID(jid) for jid in job_ids]
-    reorder_jobs(db, user, uuids)
+    reorder_jobs(db, user, job_ids)
 
 
 # Artifacts
@@ -159,7 +158,7 @@ def generate_artifact_route(
     if payload.profile_id:
         from app.db.models.job import UserProfile
 
-        profile = db.get(UserProfile, uuid.UUID(payload.profile_id))
+        profile = db.get(UserProfile, payload.profile_id)
         if not profile or profile.user_id != user.id:
             raise AppError(404, "not_found", "Profile not found")
 

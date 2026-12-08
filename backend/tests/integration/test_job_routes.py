@@ -235,6 +235,15 @@ class TestJobRoutes:
         # Order should be B (0), C (1), A (2)
         assert ids == [j2["id"], j3["id"], j1["id"]]
 
+    def test_reorder_rejects_malformed_uuid(
+        self, app: Any, fake_linkedin: FakeLinkedIn
+    ) -> None:
+        client, headers = login(app, fake_linkedin)
+        response = client.post(
+            "/api/v1/jobs/reorder", json=["not-a-uuid"], headers=headers
+        )
+        assert response.status_code == 422
+
 
 class TestJobArtifactRoutes:
     """Tests for job artifact generation endpoints."""
@@ -281,6 +290,21 @@ class TestJobArtifactRoutes:
         assert "Acme" in data["content"]
         assert data["version"] == 1
         assert "aws" in data["gaps_detected"]  # job needs aws, profile doesn't have it
+
+    def test_generate_rejects_malformed_profile_id(
+        self, app: Any, fake_linkedin: FakeLinkedIn
+    ) -> None:
+        client, headers = login(app, fake_linkedin)
+        job_resp = client.post(
+            "/api/v1/jobs", json={"role_title": "Engineer", "company": "Acme"}, headers=headers
+        )
+        job_id = job_resp.json()["id"]
+        response = client.post(
+            f"/api/v1/jobs/{job_id}/artifacts",
+            json={"type": "cover_letter", "profile_id": "not-a-uuid"},
+            headers=headers,
+        )
+        assert response.status_code == 422
 
     def test_generate_resume_bullets(self, app: Any, fake_linkedin: FakeLinkedIn) -> None:
         client, headers = login(app, fake_linkedin)

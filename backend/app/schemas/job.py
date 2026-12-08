@@ -6,6 +6,7 @@ artifact versioning.
 
 from __future__ import annotations
 
+import uuid
 from typing import Annotated, Any
 
 from pydantic import BaseModel, Field
@@ -91,7 +92,9 @@ class JobArtifactGenerate(BaseModel):
     model_config = {"populate_by_name": True}
     # Accept 'type' in JSON payload, map to 'kind' internally
     kind: str = Field(..., alias="type", pattern="^(resume_bullets|cover_letter|interview_prep)$")
-    profile_id: str | None = Field(default=None, description="Use user's default profile if None")
+    profile_id: uuid.UUID | None = Field(
+        default=None, description="Use user's default profile if None"
+    )
 
 
 class PaginatedArtifacts(BaseModel):
