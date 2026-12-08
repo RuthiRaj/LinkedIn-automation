@@ -75,6 +75,21 @@ class TestJobRoutes:
         data = response.json()
         assert data["skills"] == []
 
+    def test_create_job_rejects_oversized_jd_text(
+        self, app: Any, fake_linkedin: FakeLinkedIn
+    ) -> None:
+        client, headers = login(app, fake_linkedin)
+        response = client.post(
+            "/api/v1/jobs",
+            json={
+                "role_title": "Engineer",
+                "company": "Acme",
+                "jd_text": "a" * 50_001,
+            },
+            headers=headers,
+        )
+        assert response.status_code == 422
+
     def test_list_jobs(self, app: Any, fake_linkedin: FakeLinkedIn) -> None:
         client, headers = login(app, fake_linkedin)
         # Create a few jobs
@@ -429,6 +444,39 @@ class TestProfileRoutes:
         data = response.json()
         assert data["summary"] == "Updated"
         assert data["skills"] == ["python", "react"]
+
+    def test_profile_rejects_oversized_summary(
+        self, app: Any, fake_linkedin: FakeLinkedIn
+    ) -> None:
+        client, headers = login(app, fake_linkedin)
+        response = client.post(
+            "/api/v1/profile",
+            json={"summary": "a" * 10_001},
+            headers=headers,
+        )
+        assert response.status_code == 422
+
+    def test_profile_rejects_oversized_skill(
+        self, app: Any, fake_linkedin: FakeLinkedIn
+    ) -> None:
+        client, headers = login(app, fake_linkedin)
+        response = client.post(
+            "/api/v1/profile",
+            json={"skills": ["a" * 101]},
+            headers=headers,
+        )
+        assert response.status_code == 422
+
+    def test_profile_rejects_too_many_skills(
+        self, app: Any, fake_linkedin: FakeLinkedIn
+    ) -> None:
+        client, headers = login(app, fake_linkedin)
+        response = client.post(
+            "/api/v1/profile",
+            json={"skills": ["python"] * 101},
+            headers=headers,
+        )
+        assert response.status_code == 422
 
     def test_profile_isolation(self, app: Any, fake_linkedin: FakeLinkedIn) -> None:
         client1, headers1 = login(app, fake_linkedin, sub="profile-a", email="a@test")

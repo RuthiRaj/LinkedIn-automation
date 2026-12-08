@@ -6,9 +6,16 @@ artifact versioning.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
 from pydantic import BaseModel, Field
+
+MAX_JD_CHARS = 50_000
+MAX_SUMMARY_CHARS = 10_000
+MAX_SKILL_CHARS = 100
+MAX_PROFILE_LIST_ITEMS = 100
+
+Skill = Annotated[str, Field(max_length=MAX_SKILL_CHARS)]
 
 
 class JobBase(BaseModel):
@@ -18,7 +25,7 @@ class JobBase(BaseModel):
     location: str = Field(default="", max_length=256)
     employment_type: str = Field(default="", max_length=32)
     status: str = Field(default="saved", pattern="^(saved|applied|interview|offer|rejected)$")
-    jd_text: str = Field(default="")
+    jd_text: str = Field(default="", max_length=MAX_JD_CHARS)
     extract: bool = Field(default=False, description="Extract skills/seniority from JD on create")
 
 
@@ -31,7 +38,7 @@ class JobPatch(BaseModel):
     company: str | None = Field(None, min_length=1, max_length=256)
     location: str | None = Field(None, max_length=256)
     employment_type: str | None = Field(None, max_length=32)
-    jd_text: str | None = None
+    jd_text: str | None = Field(None, max_length=MAX_JD_CHARS)
     status: str | None = Field(None, pattern="^(saved|applied|interview|offer|rejected)$")
     sort_order: int | None = None
     extract: bool | None = Field(None, description="Re-extract skills from JD if True")
@@ -93,11 +100,17 @@ class PaginatedArtifacts(BaseModel):
 
 
 class UserProfileCreate(BaseModel):
-    summary: str | None = Field(default=None, description="Professional summary")
-    skills: list[str] = Field(default_factory=list)
-    experience: list[dict[str, Any]] = Field(default_factory=list)
-    education: list[dict[str, Any]] = Field(default_factory=list)
-    achievements: list[str] = Field(default_factory=list)
+    summary: str | None = Field(default=None, max_length=MAX_SUMMARY_CHARS)
+    skills: list[Skill] = Field(default_factory=list, max_length=MAX_PROFILE_LIST_ITEMS)
+    experience: list[dict[str, Any]] = Field(
+        default_factory=list, max_length=MAX_PROFILE_LIST_ITEMS
+    )
+    education: list[dict[str, Any]] = Field(
+        default_factory=list, max_length=MAX_PROFILE_LIST_ITEMS
+    )
+    achievements: list[Skill] = Field(
+        default_factory=list, max_length=MAX_PROFILE_LIST_ITEMS
+    )
     linkedin_url: str = Field(default="", max_length=512)
     portfolio_url: str = Field(default="", max_length=512)
 
