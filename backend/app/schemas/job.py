@@ -108,12 +108,8 @@ class UserProfileCreate(BaseModel):
     experience: list[dict[str, Any]] = Field(
         default_factory=list, max_length=MAX_PROFILE_LIST_ITEMS
     )
-    education: list[dict[str, Any]] = Field(
-        default_factory=list, max_length=MAX_PROFILE_LIST_ITEMS
-    )
-    achievements: list[Skill] = Field(
-        default_factory=list, max_length=MAX_PROFILE_LIST_ITEMS
-    )
+    education: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_PROFILE_LIST_ITEMS)
+    achievements: list[Skill] = Field(default_factory=list, max_length=MAX_PROFILE_LIST_ITEMS)
     linkedin_url: str = Field(default="", max_length=512)
     portfolio_url: str = Field(default="", max_length=512)
 

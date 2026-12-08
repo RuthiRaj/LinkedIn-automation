@@ -38,3 +38,9 @@ def test_bearer_keeps_the_scheme_for_readability() -> None:
 )
 def test_provider_key_prefixes_are_redacted(raw: str) -> None:
     assert raw not in redact(f"key {raw} leaked")
+
+
+def test_generic_sk_key_is_redacted() -> None:
+    # OpenAI-style keys that are not sk-ant-/sk-or- must still be masked.
+    raw = "sk" + "-" + "abcdefghijklmnopqrstuvwxyz012345"
+    assert redact(f"leaked {raw}") == "leaked sk-***"

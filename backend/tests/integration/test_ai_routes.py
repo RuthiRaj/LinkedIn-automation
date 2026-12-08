@@ -201,9 +201,7 @@ class TestAILogRedaction:
             test_key = "sk" + "-test" + "-valid" + "-key-1234567890"
 
             def exploding_upsert(*_args: object, **_kwargs: object) -> Any:
-                logging.getLogger("app.ai").error(
-                    "provider rejected credential %s", test_key
-                )
+                logging.getLogger("app.ai").error("provider rejected credential %s", test_key)
                 raise RuntimeError("provider rejected the request")
 
             monkeypatch.setattr("app.api.routes.ai.upsert_ai_credential", exploding_upsert)

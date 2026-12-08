@@ -235,13 +235,9 @@ class TestJobRoutes:
         # Order should be B (0), C (1), A (2)
         assert ids == [j2["id"], j3["id"], j1["id"]]
 
-    def test_reorder_rejects_malformed_uuid(
-        self, app: Any, fake_linkedin: FakeLinkedIn
-    ) -> None:
+    def test_reorder_rejects_malformed_uuid(self, app: Any, fake_linkedin: FakeLinkedIn) -> None:
         client, headers = login(app, fake_linkedin)
-        response = client.post(
-            "/api/v1/jobs/reorder", json=["not-a-uuid"], headers=headers
-        )
+        response = client.post("/api/v1/jobs/reorder", json=["not-a-uuid"], headers=headers)
         assert response.status_code == 422
 
 
@@ -469,9 +465,7 @@ class TestProfileRoutes:
         assert data["summary"] == "Updated"
         assert data["skills"] == ["python", "react"]
 
-    def test_profile_rejects_oversized_summary(
-        self, app: Any, fake_linkedin: FakeLinkedIn
-    ) -> None:
+    def test_profile_rejects_oversized_summary(self, app: Any, fake_linkedin: FakeLinkedIn) -> None:
         client, headers = login(app, fake_linkedin)
         response = client.post(
             "/api/v1/profile",
@@ -480,9 +474,7 @@ class TestProfileRoutes:
         )
         assert response.status_code == 422
 
-    def test_profile_rejects_oversized_skill(
-        self, app: Any, fake_linkedin: FakeLinkedIn
-    ) -> None:
+    def test_profile_rejects_oversized_skill(self, app: Any, fake_linkedin: FakeLinkedIn) -> None:
         client, headers = login(app, fake_linkedin)
         response = client.post(
             "/api/v1/profile",
@@ -491,9 +483,7 @@ class TestProfileRoutes:
         )
         assert response.status_code == 422
 
-    def test_profile_rejects_too_many_skills(
-        self, app: Any, fake_linkedin: FakeLinkedIn
-    ) -> None:
+    def test_profile_rejects_too_many_skills(self, app: Any, fake_linkedin: FakeLinkedIn) -> None:
         client, headers = login(app, fake_linkedin)
         response = client.post(
             "/api/v1/profile",
