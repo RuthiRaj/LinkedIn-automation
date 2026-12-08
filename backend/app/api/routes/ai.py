@@ -18,7 +18,7 @@ from app.deps import (
 from app.schemas.ai import AIConfigOut, AICredentialCreate, AICredentialOut, AIUsageEventOut
 from app.services.ai import (
     delete_ai_credential,
-    get_ai_credential,
+    get_ai_credential_metadata,
     get_ai_usage_events,
     upsert_ai_credential,
 )
@@ -30,13 +30,11 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 def get_credential(
     user: UserDep,
     db: DbDep,
-    box: SecretBoxDep,
 ) -> AICredentialOut | None:
     """Get the user's AI credential metadata (hint only, never the key)."""
-    result = get_ai_credential(db, user, box)
-    if not result:
+    credential = get_ai_credential_metadata(db, user)
+    if credential is None:
         return None
-    credential, _ = result
     return AICredentialOut(
         id=str(credential.id),
         key_hint=credential.key_hint,

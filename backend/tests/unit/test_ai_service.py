@@ -12,6 +12,7 @@ from app.db.models.user import User
 from app.services.ai import (
     delete_ai_credential,
     get_ai_credential,
+    get_ai_credential_metadata,
     get_ai_usage_events,
     record_ai_usage,
     scan_for_key_leaks,
@@ -129,6 +130,22 @@ class TestAICredentialFunctions:
     ) -> None:
         cred = get_ai_credential(db, user, box)
         assert cred is None
+
+    def test_metadata_lookup_never_decrypts(
+        self, db: Session, user: User, box: SecretBox, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Construct key at runtime to avoid gitleaks detection
+        test_key = "sk" + "-test" + "-valid" + "-key-1234567890"
+        upsert_ai_credential(db, user, box, test_key)
+
+        def fail_decrypt(*_args: object, **_kwargs: object) -> str:
+            raise AssertionError("metadata lookup must not decrypt the key")
+
+        monkeypatch.setattr("app.services.ai._decrypt_key", fail_decrypt)
+
+        credential = get_ai_credential_metadata(db, user)
+        assert credential is not None
+        assert credential.key_hint == "7890"
 
     def test_delete_credential(self, db: Session, user: User, box: SecretBox) -> None:
         # Construct key at runtime to avoid gitleaks detection

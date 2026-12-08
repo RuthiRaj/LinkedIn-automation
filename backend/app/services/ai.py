@@ -93,6 +93,18 @@ def upsert_ai_credential(
     return credential
 
 
+def get_ai_credential_metadata(
+    db: DbSession,
+    user: User,
+) -> AICredential | None:
+    """Return the credential row without decrypting the key.
+
+    Metadata-only callers (for example GET /ai/credential) must use this so a
+    read of the hint never puts the plaintext key in process memory.
+    """
+    return db.scalar(select(AICredential).where(AICredential.user_id == user.id))
+
+
 def get_ai_credential(
     db: DbSession,
     user: User,

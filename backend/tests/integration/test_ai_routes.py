@@ -89,6 +89,26 @@ class TestAICredentialRoutes:
         assert response.status_code == 200  # Returns null, not 404
         assert response.json() is None
 
+    def test_get_key_does_not_decrypt(
+        self,
+        app: Any,
+        fake_linkedin: FakeLinkedIn,
+        monkeypatch: Any,
+    ) -> None:
+        client, headers = login(app, fake_linkedin)
+        # Construct key at runtime to avoid gitleaks detection
+        test_key = "sk" + "-test" + "-valid" + "-key-1234567890"
+        client.put("/api/v1/ai/credential", json={"api_key": test_key}, headers=headers)
+
+        def fail_decrypt(*_args: object, **_kwargs: object) -> str:
+            raise AssertionError("GET /ai/credential must not decrypt the key")
+
+        monkeypatch.setattr("app.services.ai._decrypt_key", fail_decrypt)
+
+        response = client.get("/api/v1/ai/credential", headers=headers)
+        assert response.status_code == 200, response.text
+        assert response.json()["key_hint"] == "7890"
+
     def test_delete_key(self, app: Any, fake_linkedin: FakeLinkedIn) -> None:
         client, headers = login(app, fake_linkedin)
         # Construct key at runtime to avoid gitleaks detection
