@@ -14,6 +14,7 @@ _REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
     # Provider key prefixes, so a pasted key never survives in a log line.
     (re.compile(r"sk-ant-[A-Za-z0-9_\-]{6,}"), "sk-ant-***"),
     (re.compile(r"sk-or-[A-Za-z0-9_\-]{6,}"), "sk-or-***"),
+    (re.compile(r"sk-[A-Za-z0-9_\-]{16,}"), "sk-***"),
     (re.compile(r"gsk_[A-Za-z0-9]{6,}"), "gsk_***"),
     (re.compile(r"AIza[A-Za-z0-9_\-]{10,}"), "AIza***"),
     # `Authorization: Bearer …` -> keep the scheme, drop the credential.

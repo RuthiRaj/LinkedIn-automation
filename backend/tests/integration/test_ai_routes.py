@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import io
+import logging
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
+from app.core.logging import _HANDLER_MARKER, configure_logging
 from app.db.models.user import User
 from app.services.ai import (
     record_ai_usage,
@@ -159,6 +163,70 @@ class TestAICredentialRoutes:
         assert key_fragment not in response.text
         # The hint "7890" is what's shown, not the full key
         assert "1234567890" not in response.text
+
+
+class TestAILogRedaction:
+    """End-to-end: the configured log sink never writes the AI key.
+
+    Redaction happens in the handler formatter, not in the record arguments, so
+    this captures what the app's own handler actually writes. `caplog` is used
+    only to prove the record fired, which keeps the assertion from passing
+    vacuously.
+    """
+
+    def test_ai_route_error_log_line_is_redacted(
+        self,
+        app: Any,
+        fake_linkedin: FakeLinkedIn,
+        caplog: pytest.LogCaptureFixture,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        configure_logging("INFO")
+        handler = next(
+            (
+                candidate
+                for candidate in logging.getLogger().handlers
+                if getattr(candidate, _HANDLER_MARKER, False)
+            ),
+            None,
+        )
+        assert handler is not None, "configure_logging must install a redacting handler"
+        assert isinstance(handler, logging.StreamHandler)
+
+        original_stream = handler.stream
+        sink = io.StringIO()
+        handler.setStream(sink)
+        try:
+            client, headers = login(app, fake_linkedin)
+            test_key = "sk" + "-test" + "-valid" + "-key-1234567890"
+
+            def exploding_upsert(*_args: object, **_kwargs: object) -> Any:
+                logging.getLogger("app.ai").error(
+                    "provider rejected credential %s", test_key
+                )
+                raise RuntimeError("provider rejected the request")
+
+            monkeypatch.setattr("app.api.routes.ai.upsert_ai_credential", exploding_upsert)
+            caplog.set_level(logging.INFO, logger="app.ai")
+
+            with pytest.raises(RuntimeError):
+                client.put(
+                    "/api/v1/ai/credential",
+                    json={"api_key": test_key},
+                    headers=headers,
+                )
+
+            emitted = sink.getvalue()
+        finally:
+            handler.setStream(original_stream)
+
+        # The record really fired, so the redaction assertion is not vacuous.
+        assert any("provider rejected credential" in rec.getMessage() for rec in caplog.records)
+        # The app's configured sink wrote it without the key.
+        assert emitted
+        assert test_key not in emitted
+        assert "1234567890" not in emitted
+        assert "sk-***" in emitted
 
 
 class TestAIUsageRoutes:
