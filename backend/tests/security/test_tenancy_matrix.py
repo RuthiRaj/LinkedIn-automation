@@ -167,6 +167,32 @@ def test_a_failed_cross_tenant_delete_changes_nothing(matrix: dict[str, Any]) ->
     assert len(owner.get("/api/v1/connections").json()["items"]) == 1
 
 
+def test_reordering_another_members_jobs_changes_nothing(matrix: dict[str, Any]) -> None:
+    owner: TestClient = matrix["owner"]
+    owner_headers: dict[str, str] = matrix["owner_headers"]
+    intruder: TestClient = matrix["intruder"]
+    intruder_headers: dict[str, str] = matrix["intruder_headers"]
+
+    second = owner.post(
+        "/api/v1/jobs",
+        json={"role_title": "Second Role", "company": "Second Co"},
+        headers=owner_headers,
+    ).json()
+
+    def orders() -> dict[str, int]:
+        items = owner.get("/api/v1/jobs").json()["items"]
+        return {item["id"]: item["sort_order"] for item in items}
+
+    before = orders()
+    response = intruder.post(
+        "/api/v1/jobs/reorder",
+        json=[second["id"], matrix["ids"]["job_id"]],
+        headers=intruder_headers,
+    )
+    assert response.status_code == 204
+    assert orders() == before
+
+
 def test_import_rejects_a_file_that_is_not_csv(matrix: dict[str, Any]) -> None:
     intruder: TestClient = matrix["intruder"]
     response = upload(
