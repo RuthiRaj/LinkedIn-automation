@@ -27,6 +27,9 @@ KEY_PATTERNS = [
     re.compile(r"sk-live-[a-zA-Z0-9]{20,}"),  # Stripe-style (as example)
     re.compile(r"xoxb-[0-9]{10,}-[0-9]{10,}-[a-zA-Z0-9]{20,}"),  # Slack bot token
     re.compile(r"Bearer\s+[a-zA-Z0-9\-_]{20,}"),  # Bearer tokens
+    re.compile(r"gsk_[A-Za-z0-9]{20,}"),  # Groq
+    re.compile(r"AIza[A-Za-z0-9_\-]{20,}"),  # Google / Gemini
+    re.compile(r"sk-or-v1-[A-Za-z0-9]{32,}"),  # OpenRouter
 ]
 
 

@@ -55,6 +55,17 @@ class TestScanForKeyLeaks:
         assert "pattern_0" in result
         assert "pattern_4" in result
 
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("gsk_" + "a" * 40, "pattern_5"),
+            ("AIza" + "a" * 35, "pattern_6"),
+            ("sk-or-" + "v1-" + "a" * 40, "pattern_7"),
+        ],
+    )
+    def test_detects_supporting_provider_keys(self, raw: str, expected: str) -> None:
+        assert expected in scan_for_key_leaks(raw)
+
 
 class TestAICredentialFunctions:
     """Tests for AI credential management functions."""
