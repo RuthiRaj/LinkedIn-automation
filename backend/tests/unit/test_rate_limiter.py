@@ -96,6 +96,32 @@ class TestRateLimiter:
         assert result.allowed is True
         assert result.remaining == 9
 
+    def test_uses_monotonic_clock(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr("app.services.rate_limiter.time.monotonic", lambda: 1000.0)
+
+        def fail_wall_clock() -> float:
+            raise AssertionError("rate limiter must not read the wall clock")
+
+        monkeypatch.setattr("app.services.rate_limiter.time.time", fail_wall_clock)
+        limiter = RateLimiter()
+        assert limiter.is_allowed("user:1", RateLimitBucket.AUTH_START).allowed is True
+
+    def test_prunes_stale_bucket_keys(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        now = {"value": 1000.0}
+        monkeypatch.setattr("app.services.rate_limiter.time.monotonic", lambda: now["value"])
+        limiter = RateLimiter()
+        config = RateLimitConfig(requests=5, window_seconds=10)
+
+        limiter.is_allowed("old-ip", RateLimitBucket.GLOBAL, config)
+        assert "global:old-ip" in limiter._buckets
+
+        # Move past the widest window plus the sweep interval. The next request
+        # runs the stale sweep and must remove the idle key.
+        now["value"] += 3661
+        limiter.is_allowed("new-ip", RateLimitBucket.GLOBAL, config)
+        assert "global:old-ip" not in limiter._buckets
+        assert "global:new-ip" in limiter._buckets
+
 
 class TestBuild429Response:
     """Tests for 429 response builder."""

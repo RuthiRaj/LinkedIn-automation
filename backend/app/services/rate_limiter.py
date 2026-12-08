@@ -9,6 +9,13 @@ Design:
 - Memory-based for dev; Redis optional for prod (not implemented in Phase 3).
 - Each bucket has its own config (requests, window).
 - Returns 429 with Retry-After header and RFC 7807 problem detail.
+- Process-local. On the free tier the app runs a single uvicorn worker; with N
+  workers each worker keeps its own buckets, so effective limits are N times the
+  configured value. Keep one worker until the Redis limiter ships.
+- Buckets are pruned: the read path drops an empty key, and a stale sweep runs
+  at most once a minute, so rotating/spoofed keys cannot grow memory forever.
+- Uses `time.monotonic()`: wall-clock adjustments must not extend or bypass a
+  window.
 """
 
 from __future__ import annotations
@@ -74,6 +81,24 @@ class RateLimiter:
 
     def __init__(self) -> None:
         self._buckets: dict[str, list[float]] = {}
+        self._last_prune = time.monotonic()
+
+    def _prune_stale(self, now: float) -> None:
+        """Drop keys with no timestamps inside the widest bucket window.
+
+        Runs at most once per minute, so the sweep is rare rather than
+        per-request. This is what bounds memory when clients rotate addresses.
+        """
+        if now - self._last_prune < 60:
+            return
+        self._last_prune = now
+        horizon = now - max(config.window_seconds for config in RATE_LIMIT_CONFIGS.values())
+        for key in list(self._buckets):
+            fresh = [timestamp for timestamp in self._buckets[key] if timestamp > horizon]
+            if fresh:
+                self._buckets[key] = fresh
+            else:
+                del self._buckets[key]
 
     def is_allowed(
         self,
@@ -84,29 +109,32 @@ class RateLimiter:
         """Check if the request is allowed."""
         config = config or RATE_LIMIT_CONFIGS[bucket]
         bucket_key = f"{bucket.value}:{key}"
-        now = time.time()
+        now = time.monotonic()
+        self._prune_stale(now)
         window_start = now - config.window_seconds
 
-        # Get or create bucket
-        if bucket_key not in self._buckets:
-            self._buckets[bucket_key] = []
-
-        # Clean old entries
-        self._buckets[bucket_key] = [
-            timestamp for timestamp in self._buckets[bucket_key] if timestamp > window_start
+        # Keep only entries inside this bucket's window; drop the key entirely
+        # when nothing is left so idle keys do not accumulate.
+        timestamps = [
+            timestamp for timestamp in self._buckets.get(bucket_key, []) if timestamp > window_start
         ]
+        if timestamps:
+            self._buckets[bucket_key] = timestamps
+        else:
+            self._buckets.pop(bucket_key, None)
 
         # Check if under limit
-        if len(self._buckets[bucket_key]) >= config.requests:
-            oldest = min(self._buckets[bucket_key])
+        if len(timestamps) >= config.requests:
+            oldest = min(timestamps)
             retry_after = int(oldest + config.window_seconds - now) + 1
             return RateLimitResult(
                 allowed=False, remaining=0, retry_after_seconds=retry_after, bucket=bucket.value
             )
 
         # Record this request
-        self._buckets[bucket_key].append(now)
-        remaining = config.requests - len(self._buckets[bucket_key])
+        timestamps.append(now)
+        self._buckets[bucket_key] = timestamps
+        remaining = config.requests - len(timestamps)
         return RateLimitResult(
             allowed=True, remaining=remaining, retry_after_seconds=0, bucket=bucket.value
         )
