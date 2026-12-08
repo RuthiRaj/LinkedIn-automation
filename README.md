@@ -132,6 +132,18 @@ Steps:
 4. Leave `AI_PROVIDER=none` unless you want members to bring keys; AI is never funded by the app.
 5. The container runs `alembic upgrade head` on boot, so the schema is created automatically.
 
+### Proxy and rate-limit trust boundary
+
+Render terminates TLS and is the only ingress to the container. The image runs
+uvicorn with `--proxy-headers --forwarded-allow-ips=*`, so `request.client.host`
+is the member's real IP from `X-Forwarded-For` and per-IP rate limits work. This
+is safe only because the container port is not publicly routable. If the image is
+ever exposed directly, pin `FORWARDED_ALLOW_IPS` to the proxy CIDRs instead.
+
+The rate limiter is process-local. The free tier runs a single uvicorn worker;
+with more workers each keeps its own buckets and the effective limits multiply.
+Keep one worker until the Redis-backed limiter ships.
+
 Splitting the SPA onto Vercel is possible — `infra/vercel.json` rewrites `/api/*`
 to the API so the browser still only talks to one origin. If you do that, the
 LinkedIn redirect URI must point at the **web** origin, not the API origin.

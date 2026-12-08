@@ -29,6 +29,12 @@ COPY --from=web /web/dist ./frontend_dist
 
 # Render terminates TLS and forwards the client IP. Without proxy headers every
 # session stores the proxy address and per-IP limits collapse to one bucket.
+#
+# `FORWARDED_ALLOW_IPS=*` is safe only because Render is the sole ingress: the
+# container port is not publicly routable, so the peer is always Render's edge
+# proxy. If this image is ever exposed directly (docker run -p, another host,
+# a second ingress), pin this to the proxy CIDRs instead. Otherwise a direct
+# client can spoof X-Forwarded-For and evade per-IP limits.
 ENV PATH="/app/.venv/bin:$PATH" \
     SERVE_SPA=true \
     FRONTEND_DIST=/app/frontend_dist \
