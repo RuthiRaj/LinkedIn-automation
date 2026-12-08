@@ -53,14 +53,46 @@ remains open. Phase 4 has not started.
 ## Verification
 
 - Backend: `ruff check` clean, `ruff format --check` clean, `mypy app tests`
-  clean, `pytest` **290 passed**, coverage **93.30%** (gate 85%).
+  clean, `pytest` **310 passed**, coverage **94%** (gate 85%).
 - Frontend: `tsc --noEmit` clean, `npm test` **49 passed**, `npm run build`
   succeeds, `npm audit --audit-level=high` reports 0 vulnerabilities.
-- Bundle: `index-*.js` **354.44 kB / 102.43 kB gzip**, CSS **30.18 kB /
-  6.26 kB gzip**.
+- Bundle: `index-*.js` **354.39 kB / 102.41 kB gzip**, CSS **30.06 kB /
+  6.23 kB gzip**.
 - Screenshots: 12 pages × 375 / 768 / 1280 px, light mode, fake demo data in
   `docs/screenshots/`.
 - axe: no serious or critical violations on any page (12 checked).
+- CI: all six jobs (secret scan, commit authorship, docker image, backend
+  (postgres), backend (sqlite), frontend) run on the correction-pass commit;
+  the run URL and per-job statuses are in the phase report.
+
+## Correction pass (owner review)
+
+Nine fixes were applied on top of the original Phase 3 commit, each with tests:
+
+1. Gap skills no longer appear in generated prose. A missing skill appears only
+   in the separate `gaps` field; a hard test asserts the skill token is absent
+   from cover-letter and resume-bullet content.
+2. `GET /ai/credential` now uses a metadata-only lookup
+   (`get_ai_credential_metadata`) and never decrypts the key. Decryption stays
+   inside `get_ai_credential`, reserved for the future provider call site.
+3. The rate limiter prunes idle bucket keys (per-read drop plus a stale sweep at
+   most once a minute) and uses `time.monotonic()`. The single-worker assumption
+   is documented in the module, README and `docs/API.md`.
+4. The Dockerfile and README document why `FORWARDED_ALLOW_IPS=*` is safe on
+   Render (the container is reachable only through the platform proxy) and when
+   to pin it to proxy CIDRs instead.
+5. The content key-leak scanner covers `gsk_` (Groq), `AIza` (Gemini) and
+   `sk-or-v1-` (OpenRouter), with a parametrized test.
+6. Input bounds: `jd_text` ≤ 50,000 characters, `summary` ≤ 10,000, each
+   skill/achievement ≤ 100, and each profile list ≤ 100 items; oversized input
+   returns `422` with tests.
+7. `POST /jobs/reorder` and artifact `profile_id` are typed as UUIDs, so
+   malformed values return `422` instead of `500`, with tests.
+8. A tenancy test proves that user B reordering user A's job ids changes
+   nothing.
+9. Log redaction covers generic `sk-` keys. An end-to-end test drives an error
+   in an AI route, captures the app's configured handler stream, and proves the
+   emitted line never contains the key.
 
 ## Deviations from the Phase 3 scope document
 
@@ -81,5 +113,6 @@ These were implemented differently, and the API documents the shipped shape:
   ships in Phase 3.
 - The Playwright 429 UI end-to-end test is not written; the UI state is covered
   by component tests and the API 429 by integration tests.
-- CI status for the commit carrying this phase is reported in the phase
-  summary, not here.
+- The `security-reviewer` and `code-reviewer` subagents did not run (usage
+  limits). A written security self-review of the Phase 3 diff was performed
+  instead; findings are in the phase verification report.

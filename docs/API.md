@@ -162,19 +162,21 @@ names), `note` (`detail` = the follow-up note), `in_window`.
 | GET | `/api/v1/jobs/{job_id}` | Get job with artifacts. `JobDetailOut`. |
 | PATCH | `/api/v1/jobs/{job_id}` | Update fields. `extract: true` re-extracts skills from JD. CSRF. |
 | DELETE | `/api/v1/jobs/{job_id}` | Delete job (and artifacts). CSRF. `204`. |
-| POST | `/api/v1/jobs/reorder` | Reorder jobs. Body is a bare JSON array of job ids. CSRF. `204`. |
+| POST | `/api/v1/jobs/reorder` | Reorder jobs. Body is a bare JSON array of UUID job ids. A non-UUID value returns `422`. CSRF. `204`. |
 
 `JobCreate`: `role_title`, `company`, `location`, `employment_type`, `jd_text`, `status`, `extract`.
+
+Field limits (oversized input returns `422`): `jd_text` ≤ 50,000 characters, `role_title`/`company`/`location` ≤ 256, `employment_type` ≤ 32.
 
 `JobOut`: `id`, `role_title`, `company`, `location`, `status`, `skills`, `seniority`, `years`, `comp_hints`, `keywords`, `created_at`, `updated_at`.
 
 ### Artifacts
 
-Generated from job profiles. Phase 3 uses template-based generation with explicit gap detection.
+Generated from job profiles. Phase 3 uses template-based generation with explicit gap detection. A requested skill missing from the member's profile appears **only** in the separate `gaps`/`gaps_detected` fields; it is never asserted as experience or learning in `content`.
 
 | Method | Path | Purpose |
 | ------ | ---- | ------- |
-| POST | `/api/v1/jobs/{job_id}/artifacts` | Generate artifact (`type: cover_letter \| resume_bullets \| interview_prep`). CSRF + rate limit. `201 JobArtifactOut`. |
+| POST | `/api/v1/jobs/{job_id}/artifacts` | Generate artifact (`type: cover_letter \| resume_bullets \| interview_prep`). `profile_id` is an optional UUID; a non-UUID value returns `422`. CSRF + rate limit. `201 JobArtifactOut`. |
 | GET | `/api/v1/jobs/{job_id}/artifacts` | List artifacts for a job. `PaginatedArtifacts`. |
 | GET | `/api/v1/jobs/artifacts/{artifact_id}` | Get specific artifact. `JobArtifactOut`. |
 
@@ -190,6 +192,8 @@ Generated from job profiles. Phase 3 uses template-based generation with explici
 
 `UserProfileOut`: `id`, `summary`, `skills`, `experience`, `education`, `achievements`, `linkedin_url`, `portfolio_url`, `created_at`, `updated_at`.
 
+Field limits (oversized input returns `422`): `summary` ≤ 10,000 characters, each skill/achievement ≤ 100 characters, and each list (`skills`, `experience`, `education`, `achievements`) ≤ 100 items.
+
 ## AI Provider (Phase 3)
 
 ### Credential Management
@@ -199,7 +203,7 @@ AI API keys are encrypted at rest using MultiFernet and stored in a `SecretBox`.
 | Method | Path | Purpose |
 | ------ | ---- | ------- |
 | PUT | `/api/v1/ai/credential` | Set or rotate API key. CSRF. Returns `AICredentialOut` with hint. |
-| GET | `/api/v1/ai/credential` | Get credential metadata (hint only). |
+| GET | `/api/v1/ai/credential` | Get credential metadata (hint only). Reads the row without decrypting the key. |
 | DELETE | `/api/v1/ai/credential` | Delete credential. CSRF. `204`. |
 
 `AICredentialOut`: `id`, `key_hint`, `rotated_at`.
@@ -232,6 +236,11 @@ Rate limits apply per bucket. Each bucket keeps its own window.
 
 Every limit check returns a `429 Too Many Requests` with a `Retry-After`
 header (seconds) and an RFC 7807 problem body when exceeded.
+
+The limiter is process-local and uses a monotonic clock; idle buckets are
+pruned so memory stays bounded. The free tier runs a single uvicorn worker —
+with more workers each keeps its own buckets and the effective limits multiply.
+Keep one worker until a shared (Redis) limiter ships.
 
 ## Authentication Errors
 
