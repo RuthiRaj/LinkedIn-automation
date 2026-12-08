@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from sqlalchemy.orm import Session
 
@@ -289,6 +291,19 @@ class TestArtifactGeneration:
         payload = JobArtifactGenerate(kind="cover_letter", profile_id=str(profile.id))
         artifact = generate_artifact(db, user, job.id, payload.kind, profile=profile)
         assert "aws" in artifact.gaps
+
+    def test_gap_skill_never_appears_in_cover_letter_or_bullets(
+        self, db: Session, user: User, job: Job, profile: UserProfile
+    ) -> None:
+        # The profile lacks aws; it may appear only in the separate gaps list,
+        # never in the generated prose as experience or learning.
+        cover = generate_artifact(db, user, job.id, "cover_letter", profile=profile)
+        assert "aws" in cover.gaps
+        assert re.search(r"\baws\b", cover.content.lower()) is None
+
+        bullets = generate_artifact(db, user, job.id, "resume_bullets", profile=profile)
+        assert "aws" in bullets.gaps
+        assert re.search(r"\baws\b", bullets.content.lower()) is None
 
     def test_artifact_tenant_isolation(self, db: Session, user: User, job: Job) -> None:
         other = User(

@@ -460,21 +460,6 @@ def _generate_resume_bullets(job: Job, profile: UserProfile | None) -> tuple[str
                         lines.append(f"  - {h}")
             lines.append("")
 
-    if job.skills:
-        lines.append("### Job Requirements")
-        lines.append("**Required Skills:** " + ", ".join(job.skills))
-        if job.seniority:
-            lines.append(f"**Seniority:** {job.seniority}")
-        if job.years:
-            lines.append(f"**Years Experience:** {job.years}+")
-        lines.append("")
-
-    if gaps:
-        lines.append("### Skill Gaps (Explicit)")
-        for gap in gaps:
-            lines.append(f"- Missing: {gap}")
-        lines.append("")
-
     lines.append("*Generated from template. Replace with your actual experience.*")
 
     return "\n".join(lines), gaps
@@ -506,14 +491,6 @@ def _generate_cover_letter(job: Job, profile: UserProfile | None) -> tuple[str, 
                 "which align well with your requirements."
             )
             lines.append("")
-
-    if job.skills:
-        skills_str = ", ".join(job.skills[:5])
-        lines.append(f"The role calls for expertise in {skills_str}.")
-        if gaps:
-            gaps_str = ", ".join(gaps[:3])
-            lines.append(f"I am currently developing skills in {gaps_str} to close the gap.")
-        lines.append("")
 
     lines.extend(
         [
@@ -552,12 +529,6 @@ def _generate_interview_prep(job: Job, profile: UserProfile | None) -> tuple[str
         lines.append("### Skills to Review")
         for skill in job.skills[:10]:
             lines.append(f"- {skill}")
-        lines.append("")
-
-    if gaps:
-        lines.append("### Skills to Quickly Learn (Gaps)")
-        for gap in gaps[:5]:
-            lines.append(f"- {gap}")
         lines.append("")
 
     lines.extend(
