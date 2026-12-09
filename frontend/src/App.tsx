@@ -12,6 +12,7 @@ import { Jobs } from "./pages/jobs/Jobs";
 import { Landing } from "./pages/Landing";
 import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
+import { Outreach } from "./pages/outreach/Outreach";
 import { Privacy } from "./pages/Privacy";
 import { Profile } from "./pages/Profile";
 import { Settings } from "./pages/Settings";
@@ -56,6 +57,7 @@ export function App() {
               <Route path="import" element={<ImportCsv />} />
               <Route path="jobs" element={<Jobs />} />
               <Route path="jobs/:jobId" element={<JobDetail />} />
+              <Route path="outreach" element={<Outreach />} />
               <Route path="profile" element={<Profile />} />
               <Route path="settings" element={<Settings />} />
             </Route>

@@ -12,6 +12,7 @@ import type {
   Job,
   JobArtifact,
   JobDetail,
+  OutreachDraft,
   Tag,
   UserProfile,
 } from "../lib/api";
@@ -101,6 +102,38 @@ export function makeJobDetail(overrides: Partial<JobDetail> = {}): JobDetail {
     ...makeJob(),
     jd_text: "We are hiring a senior product engineer. TypeScript, React, Kubernetes.",
     artifacts: [],
+    ...overrides,
+  };
+}
+
+export function makeOutreach(overrides: Partial<OutreachDraft> = {}): OutreachDraft {
+  return {
+    id: "outreach-1",
+    person_name: "Amara Okafor",
+    target_text:
+      "Amara leads design at Northwind Studio. She writes about design systems and mentors new designers.",
+    goal: "Ask about her design systems work and whether her team is hiring.",
+    notes: [
+      {
+        angle: "shared_context",
+        text: "We both care about design systems that stay consistent as teams grow.",
+      },
+      {
+        angle: "specific_compliment",
+        text: "Your writing on mentoring new designers was clear and generous.",
+      },
+      {
+        angle: "direct_ask",
+        text: "Would you have ten minutes to talk about your design systems work?",
+      },
+    ],
+    follow_ups: [
+      { step: 1, text: "Thanks for connecting. No ask yet." },
+      { step: 2, text: "Share one specific thought about her recent post." },
+      { step: 3, text: "Close the loop politely if there is no reply." },
+    ],
+    generation_metadata: { generated_by: "ai", claims_validated: true, attempts: 1 },
+    created_at: "2026-12-05T09:00:00Z",
     ...overrides,
   };
 }

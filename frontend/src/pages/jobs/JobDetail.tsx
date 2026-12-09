@@ -27,6 +27,11 @@ const ARTIFACT_TYPES = [
 
 type ArtifactType = (typeof ARTIFACT_TYPES)[number]["value"];
 
+function metadataString(metadata: Record<string, unknown>, key: string): string | null {
+  const value = metadata[key];
+  return typeof value === "string" && value ? value : null;
+}
+
 export function JobDetail() {
   const { jobId = "" } = useParams();
 
@@ -41,7 +46,10 @@ export function JobDetail() {
 
   const [artifactType, setArtifactType] = useState<ArtifactType>("cover_letter");
   const [generating, setGenerating] = useState(false);
-  const [generateError, setGenerateError] = useState<string | null>(null);
+  const [generateError, setGenerateError] = useState<{
+    message: string;
+    keyMissing: boolean;
+  } | null>(null);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -124,14 +132,33 @@ export function JobDetail() {
         previous ? { ...previous, artifacts: [artifact, ...previous.artifacts] } : previous,
       );
     } catch (caught) {
-      if (caught instanceof ApiError && caught.status === 429) {
-        setGenerateError(
-          "You have reached the AI generation limit for now. Please wait a little before generating another draft.",
-        );
+      if (caught instanceof ApiError) {
+        if (caught.code === "ai_key_missing") {
+          setGenerateError({
+            message:
+              "Add your AI provider key in Settings before generating AI drafts. The template path can still draft from your profile.",
+            keyMissing: true,
+          });
+        } else if (caught.code === "ai_output_rejected") {
+          setGenerateError({
+            message:
+              "The AI draft made claims your profile does not support, so it was not saved. Add the missing detail to your profile, or try again.",
+            keyMissing: false,
+          });
+        } else if (caught.status === 429) {
+          setGenerateError({
+            message:
+              "You have reached the AI generation limit for now. Please wait a little before generating another draft.",
+            keyMissing: false,
+          });
+        } else {
+          setGenerateError({ message: caught.message, keyMissing: false });
+        }
       } else {
-        setGenerateError(
-          caught instanceof Error ? caught.message : "Could not generate a draft right now.",
-        );
+        setGenerateError({
+          message: "Could not generate a draft right now.",
+          keyMissing: false,
+        });
       }
     } finally {
       setGenerating(false);
@@ -347,9 +374,17 @@ export function JobDetail() {
         </div>
 
         {generateError ? (
-          <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-            {generateError}
-          </p>
+          <div
+            role="alert"
+            className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300"
+          >
+            <p>{generateError.message}</p>
+            {generateError.keyMissing ? (
+              <Link to="/app/settings" className="mt-1 inline-block font-medium underline">
+                Go to Settings
+              </Link>
+            ) : null}
+          </div>
         ) : null}
       </section>
 
@@ -388,7 +423,20 @@ export function JobDetail() {
                 </div>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   Generated {formatDate(artifact.created_at) || "recently"}
+                  {metadataString(artifact.generation_metadata, "generated_by") === "ai"
+                    ? " · AI draft, checked against your profile"
+                    : ""}
                 </p>
+
+                {metadataString(artifact.generation_metadata, "ai_fallback") ? (
+                  <p className="mt-2 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    AI was unavailable, so this draft came from the saved template.{" "}
+                    <Link to="/app/settings" className="font-medium underline">
+                      Add or check your AI key in Settings
+                    </Link>
+                    .
+                  </p>
+                ) : null}
 
                 {artifact.gaps.length > 0 ? (
                   <div className="mt-3 rounded-lg bg-amber-50 p-3 dark:bg-amber-950/40">

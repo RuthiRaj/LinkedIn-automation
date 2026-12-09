@@ -59,6 +59,9 @@ export function Shell() {
                 <NavLink to="/app/jobs" className={navClass}>
                   Jobs
                 </NavLink>
+                <NavLink to="/app/outreach" className={navClass}>
+                  Outreach
+                </NavLink>
                 <NavLink to="/app/follow-ups" className={navClass}>
                   Follow-ups
                 </NavLink>

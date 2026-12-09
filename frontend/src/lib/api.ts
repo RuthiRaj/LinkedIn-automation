@@ -266,6 +266,41 @@ export interface AIConfig {
   base_url?: string | null;
 }
 
+// Phase 4A: Outreach Drafter types
+export type OutreachAngle = "shared_context" | "specific_compliment" | "direct_ask";
+
+export interface OutreachNote {
+  angle: OutreachAngle;
+  text: string;
+}
+
+export interface OutreachFollowUp {
+  step: 1 | 2 | 3;
+  text: string;
+}
+
+export interface OutreachDraft {
+  id: string;
+  person_name: string;
+  target_text: string;
+  goal: string;
+  notes: OutreachNote[];
+  follow_ups: OutreachFollowUp[];
+  generation_metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface PaginatedOutreach {
+  total: number;
+  items: OutreachDraft[];
+}
+
+export interface OutreachCreate {
+  person_name?: string;
+  target_text: string;
+  goal?: string;
+}
+
 // Helper types for creation payloads
 export type JobCreate = {
   role_title: string;
@@ -433,6 +468,23 @@ export const api = {
         offset: params?.offset,
       }),
     ),
+
+  // Phase 4A: Outreach Drafter
+  listOutreach: (params?: { limit?: number; offset?: number }): Promise<PaginatedOutreach> =>
+    request<PaginatedOutreach>(
+      withQuery("/outreach", {
+        limit: params?.limit,
+        offset: params?.offset,
+      }),
+    ),
+  createOutreach: (payload: OutreachCreate): Promise<OutreachDraft> =>
+    request<OutreachDraft>("/outreach", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getOutreach: (id: string): Promise<OutreachDraft> => request<OutreachDraft>(`/outreach/${id}`),
+  deleteOutreach: (id: string): Promise<void> =>
+    request<void>(`/outreach/${id}`, { method: "DELETE" }),
 };
 
 /** Full-page navigation: the OAuth handshake must not happen inside fetch(). */

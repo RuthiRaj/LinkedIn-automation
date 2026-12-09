@@ -101,4 +101,26 @@ describe("api client", () => {
     // A hard-coded application/json here would break the CSV upload.
     expect(headers.get("Content-Type")).toBeNull();
   });
+
+  it("posts outreach text to the documented route with CSRF", async () => {
+    setCsrfToken("token-value");
+    fetchMock.mockResolvedValue(jsonResponse(201, { id: "outreach-1", notes: [], follow_ups: [] }));
+
+    await api.createOutreach({
+      person_name: "Amara Okafor",
+      target_text: "Amara leads design at Northwind.",
+      goal: "Ask about hiring.",
+    });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const headers = new Headers(init.headers);
+    expect(url).toBe("/api/v1/outreach");
+    expect(init.method).toBe("POST");
+    expect(headers.get("X-CSRF-Token")).toBe("token-value");
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      person_name: "Amara Okafor",
+      target_text: "Amara leads design at Northwind.",
+      goal: "Ask about hiring.",
+    });
+  });
 });

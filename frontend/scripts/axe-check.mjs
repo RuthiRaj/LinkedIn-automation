@@ -46,6 +46,7 @@ const authenticatedPages = [
   { name: "import", path: "/app/import", ready: "text=Previous imports" },
   { name: "jobs", path: "/app/jobs", ready: "text=Senior Product Engineer" },
   { name: "job", path: `/app/jobs/${appliedJobId}`, ready: "text=Staff Frontend Engineer" },
+  { name: "outreach", path: "/app/outreach", ready: "text=Shared context" },
   { name: "profile", path: "/app/profile", ready: "text=Summary and skills" },
   { name: "settings", path: "/app/settings", ready: "text=AI provider" },
 ];

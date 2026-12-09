@@ -106,4 +106,51 @@ describe("Job detail page", () => {
 
     expect(await screen.findByText(/Your profile is empty/i)).toBeInTheDocument();
   });
+
+  it("labels a template fallback and points to Settings when AI had no key", async () => {
+    mocks.api.getJob.mockResolvedValue(
+      makeJobDetail({
+        artifacts: [
+          makeArtifact({
+            generation_metadata: { generated_by: "template", ai_fallback: "ai_key_missing" },
+          }),
+        ],
+      }),
+    );
+
+    renderDetail();
+
+    expect(await screen.findByText(/this draft came from the saved template/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Add or check your AI key in Settings/i })).toBeInTheDocument();
+  });
+
+  it("surfaces a rejected AI draft instead of saving it", async () => {
+    mocks.api.generateArtifact.mockRejectedValue(
+      new ApiError(502, "ai_output_rejected", "The AI draft made claims your profile does not support."),
+    );
+    const user = userEvent.setup();
+
+    renderDetail();
+    await screen.findByRole("heading", { name: "Senior Product Engineer" });
+    await user.click(screen.getByRole("button", { name: "Generate draft" }));
+
+    expect(
+      await screen.findByText(/made claims your profile does not support/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Drafts (0)")).toBeInTheDocument();
+  });
+
+  it("offers the Settings link when the provider key is missing", async () => {
+    mocks.api.generateArtifact.mockRejectedValue(
+      new ApiError(409, "ai_key_missing", "No AI key is stored."),
+    );
+    const user = userEvent.setup();
+
+    renderDetail();
+    await screen.findByRole("heading", { name: "Senior Product Engineer" });
+    await user.click(screen.getByRole("button", { name: "Generate draft" }));
+
+    expect(await screen.findByText(/Add your AI provider key in Settings/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to Settings" })).toBeInTheDocument();
+  });
 });
