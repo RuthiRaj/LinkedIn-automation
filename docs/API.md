@@ -172,7 +172,7 @@ Field limits (oversized input returns `422`): `jd_text` ≤ 50,000 characters, `
 
 ### Artifacts
 
-Generated from job profiles. Phase 3 uses template-based generation with explicit gap detection. A requested skill missing from the member's profile appears **only** in the separate `gaps`/`gaps_detected` fields; it is never asserted as experience or learning in `content`.
+Generated from job profiles. Phase 4A uses the member's own AI provider to draft, with the Phase 3 template path as a fallback when AI is off, unavailable, rate-limited, or has no stored key. A requested skill missing from the member's profile appears **only** in the separate `gaps`/`gaps_detected` fields; it is never asserted as experience or learning in `content`. After every AI generation the draft is claim-checked against the stored profile: an unsupported skill, employer, title, or metric is rejected, the draft is not persisted, and the request returns `502 ai_output_rejected`.
 
 | Method | Path | Purpose |
 | ------ | ---- | ------- |
@@ -193,6 +193,21 @@ Generated from job profiles. Phase 3 uses template-based generation with explici
 `UserProfileOut`: `id`, `summary`, `skills`, `experience`, `education`, `achievements`, `linkedin_url`, `portfolio_url`, `created_at`, `updated_at`.
 
 Field limits (oversized input returns `422`): `summary` ≤ 10,000 characters, each skill/achievement ≤ 100 characters, and each list (`skills`, `experience`, `education`, `achievements`) ≤ 100 items.
+
+## Outreach Drafter (Phase 4A)
+
+Paste a person's about/profile text plus a goal. The AI returns exactly three connection notes, one per angle — `shared_context`, `specific_compliment`, `direct_ask` — plus a three-step follow-up sequence. Validation happens in code before anything is stored: each note must be at most 300 characters, the three notes must not be near-duplicates, and every skill, employer, title, or metric must appear in the pasted text or the member's stored profile. A failed check is retried once, then returns `502 ai_output_rejected` and nothing is saved. The UI offers Copy only; the app never sends a message.
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| POST | `/api/v1/outreach` | Generate notes and follow-ups. Body `{person_name?: string, target_text: string, goal?: string}`. CSRF + AI rate limits. `201 OutreachOut`. |
+| GET | `/api/v1/outreach` | List the member's drafts, newest first. `limit`/`offset` query params. `PaginatedOutreach`. |
+| GET | `/api/v1/outreach/{outreach_id}` | Get one draft. `404` for another tenant's row. |
+| DELETE | `/api/v1/outreach/{outreach_id}` | Delete one draft. CSRF. `204`. `404` for another tenant's row. |
+
+`OutreachOut`: `id`, `person_name`, `target_text`, `goal`, `notes` (each `{angle, text}`), `follow_ups` (each `{step, text}`), `generation_metadata`, `created_at`.
+
+Field limits (oversized input returns `422`): `person_name` ≤ 200 characters, `target_text` ≤ 20,000 characters, `goal` ≤ 500 characters, each note ≤ 300 characters, each follow-up ≤ 1,000 characters.
 
 ## AI Provider (Phase 3)
 
@@ -222,6 +237,12 @@ AI API keys are encrypted at rest using MultiFernet and stored in a `SecretBox`.
 | ------ | ---- | ------- |
 | GET | `/api/v1/ai/config` | Public AI settings (provider, models, base_url). `AIConfigOut`. |
 
+### Calls and failure handling
+
+The provider is OpenAI-compatible Chat Completions: `POST {base_url}/chat/completions` with a Bearer key from the user's encrypted credential. Only the server's configured base URL and model names are used, so a request cannot be redirected elsewhere. The key is decrypted at call time, never logged, and never included in an error message. Each call records an `ai_usage_events` row with provider, feature, model, tokens, latency, status, and an error code.
+
+Failure codes returned to the client: `ai_disabled`, `ai_key_missing`, `ai_timeout`, `ai_rate_limited`, `ai_quota_exceeded`, `ai_auth_failed`, `ai_unavailable`, `ai_bad_response`. Job drafts fall back to the template path for these codes; outreach does not fall back and reports the code. A post-generation claim rejection is always `502 ai_output_rejected`.
+
 ## Rate Limiting (Phase 3)
 
 Rate limits apply per bucket. Each bucket keeps its own window.
@@ -230,7 +251,7 @@ Rate limits apply per bucket. Each bucket keeps its own window.
 | -------- | ----- | ----- |
 | Auth start | 10/hour | IP |
 | CSV import | 3/hour | IP |
-| AI generation | 10/min and 60/hour | User |
+| AI generation (job drafts, outreach) | 10/min and 60/hour | User |
 | AI generation | 30/min | IP |
 | Global | 300/min | IP |
 
