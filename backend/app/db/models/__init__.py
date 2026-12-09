@@ -3,6 +3,7 @@
 from app.db.models.ai import AICredential, AIUsageEvent
 from app.db.models.job import Job, JobArtifact, UserProfile
 from app.db.models.network import Connection, ConnectionNote, ConnectionTag, Import, Tag
+from app.db.models.outreach import OutreachDraft
 from app.db.models.user import AuthSession, OAuthCredential, User
 
 __all__ = [
@@ -16,6 +17,7 @@ __all__ = [
     "Job",
     "JobArtifact",
     "OAuthCredential",
+    "OutreachDraft",
     "Tag",
     "User",
     "UserProfile",

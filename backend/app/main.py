@@ -63,6 +63,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.secret_box = SecretBox(app_settings.fernet_keys)
     app.state.access_logger = access_logger
     app.state.rate_limiter = create_rate_limiter()
+    # Tests may install a scripted provider; production leaves it unset and the
+    # real (or mock) provider is built inside the service.
+    app.state.llm_provider = None
 
     # Added inner-to-outer; CORS is last so it also decorates error responses.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=app_settings.max_request_bytes)

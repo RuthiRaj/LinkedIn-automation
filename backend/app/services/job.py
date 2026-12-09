@@ -6,19 +6,65 @@ artifact versioning.
 
 from __future__ import annotations
 
+import json
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
+from app.config import Settings
+from app.core.crypto import SecretBox
 from app.db.models.job import Job, JobArtifact, UserProfile
 from app.errors import AppError
 from app.schemas.job import JobCreate, JobPatch, UserProfileCreate
 from app.services.ai import scan_for_key_leaks
+from app.services.claims import JobFacts, ProfileFacts, find_job_claims
+from app.services.prompts import build_prompt
+from app.services.provider import LLMProvider, call_model
 
 if TYPE_CHECKING:
     from app.db.models.user import User
+
+#: Provider failures that degrade to the safe template path. A rejected draft
+#: (unsupported claim) is deliberately *not* here: it surfaces as an error.
+AI_FALLBACK_CODES = frozenset(
+    {
+        "ai_disabled",
+        "ai_key_missing",
+        "ai_timeout",
+        "ai_rate_limited",
+        "ai_quota_exceeded",
+        "ai_auth_failed",
+        "ai_unavailable",
+        "ai_bad_response",
+    }
+)
+
+MAX_GENERATION_ATTEMPTS = 2
+
+ARTIFACT_TASKS = {
+    "cover_letter": (
+        "Write a cover letter body of three short paragraphs addressed to the hiring "
+        "team. Use only facts from <profile>. Name the role and company. Do not add a "
+        "salutation block, address, or signature beyond 'Sincerely,'."
+    ),
+    "resume_bullets": (
+        "Write four to six resume bullet points for this role. Each bullet starts with "
+        "a strong verb and describes work the member actually did, using only facts "
+        "from <profile>. Do not include headings or commentary."
+    ),
+    "interview_prep": (
+        "Write a concise interview preparation guide with headings for company "
+        "research, questions to prepare, and questions to ask. Do not assert that the "
+        "member has any skill that <profile> does not list."
+    ),
+}
+
+AI_OUTPUT_REJECTED = (
+    "The AI draft made claims your profile does not support, so it was not saved. "
+    "Add the missing detail to your profile, or try again."
+)
 
 
 def _extract_skills_from_jd(jd_text: str) -> list[str]:
@@ -366,28 +412,69 @@ def generate_artifact(
     profile: UserProfile | None = None,
     *,
     commit: bool = True,
+    settings: Settings | None = None,
+    box: SecretBox | None = None,
+    provider: LLMProvider | None = None,
 ) -> JobArtifact:
-    """Generate a resume bullets or cover letter artifact for a job.
+    """Generate a draft for a job.
 
-    Phase 3: Template-based generation (no AI). Gaps are explicitly listed.
-    Phase 4 will add AI-powered generation.
+    With AI enabled and a stored profile, the draft comes from the configured
+    provider and is claim-validated before storage. A provider failure (or a
+    missing key) falls back to the template path so the feature degrades without
+    inventing. An unsupported claim is an error, never a silent save.
     """
     job = get_job(db, user, job_id)
     if not job:
         raise AppError(404, "not_found", "Job not found")
 
+    if kind not in ARTIFACT_TASKS:
+        raise AppError(400, "invalid_kind", "Invalid artifact kind")
+
     # Use provided profile or fall back to user's default profile
     if profile is None:
         profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
 
-    if kind == "resume_bullets":
-        content, gaps = _generate_resume_bullets(job, profile)
-    elif kind == "cover_letter":
-        content, gaps = _generate_cover_letter(job, profile)
-    elif kind == "interview_prep":
-        content, gaps = _generate_interview_prep(job, profile)
-    else:
-        raise AppError(400, "invalid_kind", "Invalid artifact kind")
+    metadata: dict[str, Any] = {
+        "profile_id": str(profile.id) if profile else None,
+        "job_skills": job.skills,
+        "profile_skills": profile.skills if profile else [],
+        "generated_by": "template",
+    }
+
+    content: str | None = None
+    if (
+        settings is not None
+        and settings.ai_enabled
+        and profile is not None
+        and _profile_has_facts(profile)
+    ):
+        try:
+            content, ai_metadata = _generate_with_ai(
+                db,
+                user,
+                job,
+                profile,
+                kind,
+                settings,
+                box,
+                provider,
+            )
+        except AppError as exc:
+            if exc.code not in AI_FALLBACK_CODES:
+                raise
+            metadata["ai_fallback"] = exc.code
+        else:
+            metadata.update(ai_metadata)
+
+    if content is None:
+        if kind == "resume_bullets":
+            content, _ = _generate_resume_bullets(job, profile)
+        elif kind == "cover_letter":
+            content, _ = _generate_cover_letter(job, profile)
+        else:
+            content, _ = _generate_interview_prep(job, profile)
+
+    gaps = _detect_gaps(profile.skills if profile else [], job.skills)
 
     # Check for key leaks in generated content
     leaks = scan_for_key_leaks(content)
@@ -395,8 +482,6 @@ def generate_artifact(
         raise AppError(
             400, "key_leak_detected", "Generated content contains potential API key patterns"
         )
-
-    # Get the next version number (increment for each new artifact)
 
     latest_artifact = db.scalar(
         select(JobArtifact)
@@ -412,18 +497,104 @@ def generate_artifact(
         content=content,
         gaps=gaps,
         version=version,
-        generation_metadata={
-            "profile_id": str(profile.id) if profile else None,
-            "job_skills": job.skills,
-            "profile_skills": profile.skills if profile else [],
-            "generated_by": "template",
-        },
+        generation_metadata=metadata,
     )
     db.add(artifact)
     if commit:
         db.commit()
         db.refresh(artifact)
     return artifact
+
+
+def _profile_has_facts(profile: UserProfile | None) -> bool:
+    if profile is None:
+        return False
+    return bool(profile.summary.strip() or profile.skills or profile.experience)
+
+
+def _profile_payload(profile: UserProfile) -> dict[str, Any]:
+    return {
+        "summary": profile.summary,
+        "skills": profile.skills or [],
+        "experience": profile.experience or [],
+        "education": profile.education or [],
+        "achievements": profile.achievements or [],
+    }
+
+
+def _generate_with_ai(
+    db: DbSession,
+    user: User,
+    job: Job,
+    profile: UserProfile,
+    kind: str,
+    settings: Settings,
+    box: SecretBox | None,
+    provider: LLMProvider | None,
+) -> tuple[str, dict[str, Any]]:
+    """Call the provider, validate the claims, and retry once on a violation."""
+    if box is None:
+        raise AppError(503, "ai_disabled", "AI drafting is not configured.")
+
+    job_facts = JobFacts.from_job(job)
+    profile_facts = ProfileFacts.from_profile(profile)
+    check_gap_skills = kind != "interview_prep"
+
+    task = ARTIFACT_TASKS[kind]
+    violations: list[str] = []
+    model = settings.model_fast if kind == "interview_prep" else settings.model_quality
+
+    for attempt in range(1, MAX_GENERATION_ATTEMPTS + 1):
+        repair = ""
+        if violations:
+            repair = (
+                "\n\nYour previous draft included claims the profile does not support: "
+                + ", ".join(sorted(set(violations)))
+                + ". Remove them completely and rewrite."
+            )
+        system, prompt = build_prompt(
+            instructions=(
+                "You write job-application drafts. The member profile is the only "
+                "source of facts about the member."
+            ),
+            blocks=[
+                ("job_description", f"{job.role_title} at {job.company}\n{job.jd_text}"),
+                ("profile", json.dumps(_profile_payload(profile), ensure_ascii=False)),
+            ],
+            task=task + repair,
+        )
+        completion = call_model(
+            db,
+            user,
+            box,
+            settings,
+            feature=f"job:{kind}",
+            system=system,
+            prompt=prompt,
+            model=model,
+            max_tokens=settings.ai_max_output_tokens,
+            provider_override=provider,
+        )
+        if scan_for_key_leaks(completion.text):
+            raise AppError(502, "ai_output_rejected", AI_OUTPUT_REJECTED)
+
+        claims = find_job_claims(
+            completion.text,
+            profile=profile_facts,
+            job=job_facts,
+            check_gap_skills=check_gap_skills,
+        )
+        if not claims:
+            return completion.text, {
+                "generated_by": "ai",
+                "model": completion.model,
+                "provider": settings.ai_provider,
+                "attempts": attempt,
+                "claims_validated": True,
+            }
+        violations = [f"{claim.kind}: {claim.value}" for claim in claims]
+
+    raise AppError(502, "ai_output_rejected", AI_OUTPUT_REJECTED)
 
 
 def _generate_resume_bullets(job: Job, profile: UserProfile | None) -> tuple[str, list[str]]:

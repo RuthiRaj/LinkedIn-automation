@@ -14,9 +14,12 @@ from fastapi import APIRouter
 from app.deps import (
     CsrfProtected,
     DbDep,
+    LLMProviderDep,
     RateLimitAiGeneration,
     RateLimitAiGenerationHourly,
     RateLimitAiGenerationIp,
+    SecretBoxDep,
+    SettingsDep,
     UserDep,
 )
 from app.errors import AppError
@@ -147,6 +150,9 @@ def generate_artifact_route(
     payload: JobArtifactGenerate,
     user: UserDep,
     db: DbDep,
+    settings: SettingsDep,
+    box: SecretBoxDep,
+    provider: LLMProviderDep,
 ) -> JobArtifactOut:
     # Validate job exists
     job = get_job(db, user, job_id)
@@ -162,7 +168,16 @@ def generate_artifact_route(
         if not profile or profile.user_id != user.id:
             raise AppError(404, "not_found", "Profile not found")
 
-    artifact = generate_artifact(db, user, job_id, payload.kind, profile=profile)
+    artifact = generate_artifact(
+        db,
+        user,
+        job_id,
+        payload.kind,
+        profile=profile,
+        settings=settings,
+        box=box,
+        provider=provider,
+    )
     return _artifact_to_out(artifact)
 
 

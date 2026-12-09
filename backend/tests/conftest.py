@@ -22,6 +22,7 @@ from app.core.crypto import SecretBox
 from app.db.base import Base
 from app.db.models.user import User
 from app.main import create_app
+from app.services.provider import Completion, MockProvider, ProviderFailure
 
 
 @dataclass
@@ -118,6 +119,79 @@ def app(settings: Settings) -> Iterator[Any]:
     Base.metadata.create_all(engine)
     yield application
     engine.dispose()
+
+
+@dataclass
+class ScriptedProvider:
+    """A provider whose answers and failures a test controls.
+
+    It records the exact system/prompt pair so injection tests can assert what
+    the model was actually shown.
+    """
+
+    responses: list[str] = field(default_factory=list)
+    failure: ProviderFailure | None = None
+    calls: list[dict[str, Any]] = field(default_factory=list)
+
+    def complete(
+        self,
+        *,
+        system: str,
+        prompt: str,
+        model: str,
+        max_tokens: int,
+        feature: str,
+    ) -> Completion:
+        self.calls.append({"system": system, "prompt": prompt, "model": model, "feature": feature})
+        if self.failure is not None:
+            raise self.failure
+        if self.responses:
+            text = self.responses.pop(0)
+        else:
+            text = (
+                MockProvider()
+                .complete(
+                    system=system,
+                    prompt=prompt,
+                    model=model,
+                    max_tokens=max_tokens,
+                    feature=feature,
+                )
+                .text
+            )
+        return Completion(
+            text=text,
+            model=model,
+            input_tokens=len(prompt) // 4,
+            output_tokens=len(text) // 4,
+        )
+
+
+@pytest.fixture
+def scripted_provider() -> ScriptedProvider:
+    return ScriptedProvider()
+
+
+@pytest.fixture
+def ai_app(settings: Settings, scripted_provider: ScriptedProvider) -> Iterator[Any]:
+    """An app with AI enabled and a scripted provider installed."""
+    settings.ai_provider = "mock"
+    settings.ai_base_url = "http://127.0.0.1:9/v1"
+    settings.model_fast = "mock-fast"
+    settings.model_quality = "mock-quality"
+    application = create_app(settings)
+    engine = application.state.engine
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    application.state.llm_provider = scripted_provider
+    yield application
+    engine.dispose()
+
+
+@pytest.fixture
+def ai_client(ai_app: Any) -> Iterator[TestClient]:
+    with TestClient(ai_app, base_url="http://testserver") as test_client:
+        yield test_client
 
 
 @pytest.fixture

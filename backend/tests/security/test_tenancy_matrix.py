@@ -13,7 +13,9 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
+from app.db.models.outreach import OutreachDraft
 from tests.conftest import FakeLinkedIn
 from tests.integration.test_network import (
     csv_body,
@@ -23,7 +25,9 @@ from tests.integration.test_network import (
     upload,
 )
 
-TENANT_PARAMS = frozenset({"connection_id", "import_id", "tag_id", "job_id", "artifact_id"})
+TENANT_PARAMS = frozenset(
+    {"connection_id", "import_id", "tag_id", "job_id", "artifact_id", "outreach_id"}
+)
 
 CASES: tuple[tuple[str, str, dict[str, Any] | None], ...] = (
     # Phase 2: Network CRM
@@ -43,11 +47,14 @@ CASES: tuple[tuple[str, str, dict[str, Any] | None], ...] = (
     ("GET", "/api/v1/jobs/{job_id}/artifacts", None),
     ("POST", "/api/v1/jobs/{job_id}/artifacts", {"kind": "cover_letter", "profile_id": None}),
     ("GET", "/api/v1/jobs/artifacts/{artifact_id}", None),
+    # Phase 4A: Outreach Drafter
+    ("GET", "/api/v1/outreach/{outreach_id}", None),
+    ("DELETE", "/api/v1/outreach/{outreach_id}", None),
 )
 
 
 @pytest.fixture
-def matrix(app: Any, fake_linkedin: FakeLinkedIn) -> dict[str, Any]:
+def matrix(app: Any, fake_linkedin: FakeLinkedIn, db: Session) -> dict[str, Any]:
     owner, owner_headers = login(
         app, fake_linkedin, sub="matrix-owner", email="matrix-owner@example.test"
     )
@@ -71,6 +78,30 @@ def matrix(app: Any, fake_linkedin: FakeLinkedIn) -> dict[str, Any]:
     )
     artifact = artifact_resp.json()
 
+    # Outreach rows need AI; create one directly so the matrix can replay it
+    # without a provider call.
+    owner_user_id = uuid.UUID(owner.get("/api/v1/auth/me").json()["user"]["id"])
+    outreach = OutreachDraft(
+        user_id=owner_user_id,
+        person_name="Owner Person",
+        target_text="Pasted profile text about the person.",
+        goal="Say hello.",
+        notes=[
+            {"angle": "shared_context", "text": "We both write about design."},
+            {"angle": "specific_compliment", "text": "Your last post was clear."},
+            {"angle": "direct_ask", "text": "Could we talk for ten minutes?"},
+        ],
+        follow_ups=[
+            {"step": 1, "text": "Thanks for connecting."},
+            {"step": 2, "text": "Share one specific thought."},
+            {"step": 3, "text": "Close the loop politely."},
+        ],
+        generation_metadata={"generated_by": "test"},
+    )
+    db.add(outreach)
+    db.commit()
+    db.refresh(outreach)
+
     intruder, intruder_headers = login(
         app, fake_linkedin, sub="matrix-intruder", email="matrix-intruder@example.test"
     )
@@ -85,6 +116,7 @@ def matrix(app: Any, fake_linkedin: FakeLinkedIn) -> dict[str, Any]:
             "tag_id": tag["id"],
             "job_id": job["id"],
             "artifact_id": artifact["id"],
+            "outreach_id": str(outreach.id),
         },
     }
 
@@ -132,6 +164,7 @@ def test_lists_are_scoped_to_the_caller(matrix: dict[str, Any]) -> None:
     assert intruder.get("/api/v1/connections").json()["items"] == []
     assert intruder.get("/api/v1/imports").json() == []
     assert intruder.get("/api/v1/tags").json() == []
+    assert intruder.get("/api/v1/outreach").json()["items"] == []
 
 
 def test_another_members_tag_cannot_be_attached(

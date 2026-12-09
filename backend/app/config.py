@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     ai_base_url: str = ""
     model_fast: str = ""
     model_quality: str = ""
+    #: Hard ceiling on one provider call. A free-tier instance must not hang on
+    #: a stalled upstream. Both values are server-side only (no SSRF surface).
+    ai_timeout_seconds: float = 30.0
+    ai_max_output_tokens: int = 1200
     #: Demo tenants arrive in Phase 5. Advertising the flag earlier would make
     #: /config claim a feature that does not exist.
     demo_enabled: bool = False
@@ -152,6 +156,14 @@ class Settings(BaseSettings):
             raise ValueError(f"ENCRYPTION_KEY is required. {GENERATE_KEY_HINT}")
         if self.session_absolute_ttl_days < self.session_ttl_days:
             raise ValueError("SESSION_ABSOLUTE_TTL_DAYS must be >= SESSION_TTL_DAYS")
+        if self.ai_timeout_seconds <= 0 or self.ai_timeout_seconds > 120:
+            raise ValueError("AI_TIMEOUT_SECONDS must be between 0 and 120")
+        if self.ai_max_output_tokens <= 0 or self.ai_max_output_tokens > 8_000:
+            raise ValueError("AI_MAX_OUTPUT_TOKENS must be between 1 and 8000")
+        if self.ai_enabled and self.ai_base_url:
+            parsed = urlparse(self.ai_base_url)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                raise ValueError("AI_BASE_URL must be an absolute http(s) URL")
         if self.is_production:
             for name, url in (
                 ("APP_BASE_URL", self.app_base_url),

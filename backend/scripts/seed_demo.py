@@ -25,6 +25,7 @@ from app.core.sessions import create_session
 from app.db.models.ai import AICredential, AIUsageEvent
 from app.db.models.job import Job, JobArtifact, UserProfile
 from app.db.models.network import Connection, ConnectionNote, ConnectionTag, Import, Tag
+from app.db.models.outreach import OutreachDraft
 from app.db.models.user import User
 from app.db.session import create_engine_from_settings, create_session_factory
 
@@ -479,6 +480,54 @@ def main() -> None:
                         generation_metadata={"source": "demo", "provider": "none"},
                     )
                 )
+
+        # --- Phase 4A demo data: one outreach draft (fake, no provider call) ---
+        db.add(
+            OutreachDraft(
+                user_id=user.id,
+                person_name="Amara Okafor",
+                target_text=(
+                    "Amara leads design at Northwind Studio. She writes about design "
+                    "systems and mentors new designers."
+                ),
+                goal="Ask about her design systems work and whether her team is hiring.",
+                notes=[
+                    {
+                        "angle": "shared_context",
+                        "text": (
+                            "We both care about design systems that stay consistent as teams grow."
+                        ),
+                    },
+                    {
+                        "angle": "specific_compliment",
+                        "text": ("Your writing on mentoring new designers was clear and generous."),
+                    },
+                    {
+                        "angle": "direct_ask",
+                        "text": (
+                            "Would you have ten minutes to talk about your design systems work?"
+                        ),
+                    },
+                ],
+                follow_ups=[
+                    {"step": 1, "text": "Thanks for connecting. No ask yet."},
+                    {
+                        "step": 2,
+                        "text": "Share one specific thought about her recent post.",
+                    },
+                    {
+                        "step": 3,
+                        "text": "Close the loop politely if there is no reply.",
+                    },
+                ],
+                generation_metadata={
+                    "generated_by": "ai",
+                    "provider": "demo",
+                    "attempts": 1,
+                    "claims_validated": True,
+                },
+            )
+        )
 
         # A saved (fake) provider key so Settings shows the masked hint.
         demo_key = "demo" + "-provider" + "-key" + "-1234"

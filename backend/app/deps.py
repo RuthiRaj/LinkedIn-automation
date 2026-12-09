@@ -18,6 +18,7 @@ from app.core.csrf import CSRF_HEADER, verify_csrf
 from app.core.sessions import resolve_session
 from app.db.models.user import AuthSession, User
 from app.errors import AppError
+from app.services.provider import LLMProvider
 from app.services.rate_limiter import RateLimitBucket, rate_limit_dependency
 
 
@@ -29,6 +30,12 @@ def get_app_settings(request: Request) -> Settings:
 def get_secret_box(request: Request) -> SecretBox:
     box: SecretBox = request.app.state.secret_box
     return box
+
+
+def get_llm_provider(request: Request) -> LLMProvider | None:
+    """Test seam: an app may install a scripted provider on its state."""
+    provider: LLMProvider | None = getattr(request.app.state, "llm_provider", None)
+    return provider
 
 
 def get_db(request: Request) -> Iterator[DbSession]:
@@ -43,6 +50,7 @@ def get_db(request: Request) -> Iterator[DbSession]:
 SettingsDep = Annotated[Settings, Depends(get_app_settings)]
 DbDep = Annotated[DbSession, Depends(get_db)]
 SecretBoxDep = Annotated[SecretBox, Depends(get_secret_box)]
+LLMProviderDep = Annotated[LLMProvider | None, Depends(get_llm_provider)]
 
 
 def get_optional_session(
